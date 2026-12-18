@@ -94,6 +94,17 @@ Backed by `totals.json` plus read-time derivations (`brainz::report`):
 - **`stale_findings`** / **`triaged`** — findings unresolved > 7 days (triage
   candidates) and the verdicts already recorded.
 
+## Exporting events
+
+```bash
+sensez brainz export .                  # every recorded event
+sensez brainz export . --branch my-fix  # one branch
+```
+
+Prints `events.jsonl` as JSON lines, oldest first. Each line carries `session`,
+`branch`, `worktree` and `head`, so it can be grouped by run, branch or commit
+with any JSON tool.
+
 ## How the metrics feed back
 
 The collected data changes presentation, never the rules:

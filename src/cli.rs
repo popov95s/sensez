@@ -50,6 +50,11 @@ fn run_inner(cli: Cli) -> Result<ExitCode> {
                 brainz::run_report(&path.unwrap_or_else(|| PathBuf::from(".")), json)
                     .map(|()| ExitCode::SUCCESS)
             }
+            spec::BrainzAction::Export { path, branch } => brainz::run_export(
+                &path.unwrap_or_else(|| PathBuf::from(".")),
+                branch.as_deref(),
+            )
+            .map(|()| ExitCode::SUCCESS),
         },
         #[cfg(feature = "eyez")]
         Some(Command::Eyez(args)) => match args.action {
