@@ -2,6 +2,7 @@
 //! fixes. Everything stays on disk in each repo's shared ledger.
 
 mod aging;
+mod branch_report;
 mod events;
 mod file_lock;
 mod fingerprint;

@@ -3,7 +3,7 @@
 use super::events::{Event, Totals};
 use super::fingerprint::Aged;
 use super::staleness::stale_entries;
-use super::{flush, hub, report, store, triage};
+use super::{branch_report, flush, hub, report, store, triage};
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -84,6 +84,7 @@ pub fn usage_report(root: &Path) -> Value {
             "fix_reintroductions_by_detector": report::fix_reintroductions_by_detector(&recent),
             "mean_resolution_days": report::mean_resolution_days(&recent.resolved_by_detector),
         },
+        "by_branch": branch_report::by_branch(&events),
         "all_time": totals,
         "branch": branch.clone(),
         "stale_findings": stale_entries(

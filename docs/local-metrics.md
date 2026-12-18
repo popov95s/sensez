@@ -84,6 +84,13 @@ Backed by `totals.json` plus read-time derivations (`brainz::report`):
   to act on (Sensez never edits its own config).
 - **`recent_30d`** — the trust signals recomputed over the trailing 30 days, so
   trend is visible, not just the all-time average.
+- **`by_branch`** — the 20 most recently active branches: worktrees used, latest
+  `head`, scans, gate blocks, findings fixed and reintroduced, and
+  `findings_change` (findings in the last full scan minus the first, so negative
+  is an improvement). Gate scans cover only the diff, so they are left out of
+  that comparison, and it is `null` until a branch has two full scans.
+  Findings count as fixed when they vanish between scans, so code removed or
+  merged in from another branch is counted too.
 - **`stale_findings`** / **`triaged`** — findings unresolved > 7 days (triage
   candidates) and the verdicts already recorded.
 
