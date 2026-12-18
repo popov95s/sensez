@@ -4,6 +4,7 @@
 mod aging;
 mod branch_report;
 mod events;
+mod export;
 mod file_lock;
 mod fingerprint;
 mod flush;
@@ -24,6 +25,7 @@ mod triage;
 mod usage;
 
 pub use events::Origin;
+pub use export::export_events;
 pub use flush::flush;
 pub use gate_memory::retain_unseen_gate_findings;
 pub use ranking::{rank_by_precision, regressions};
