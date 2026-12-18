@@ -7,6 +7,7 @@ fn absorb_aggregates_each_event_kind() {
         ts: 10,
         session: "s".into(),
         branch: "main".into(),
+        stamp: Stamp::default(),
         ms: 5,
         origin: Origin::Gate,
         reported: BTreeMap::from([("dead_code/function".into(), 3)]),
@@ -32,6 +33,7 @@ fn absorb_aggregates_each_event_kind() {
         ts: 20,
         session: "s".into(),
         branch: "main".into(),
+        stamp: Stamp::default(),
         ms: 5,
         query_len: 12,
         hits: 4,
@@ -44,6 +46,7 @@ fn absorb_aggregates_each_event_kind() {
         ts: 30,
         session: "s".into(),
         branch: "main".into(),
+        stamp: Stamp::default(),
         pillar: "duplication".into(),
         action: "fixed".into(),
         count: 2,
@@ -65,4 +68,36 @@ fn absorb_aggregates_each_event_kind() {
     );
     // One scan → a config hash is anchored but no change is counted yet.
     assert_eq!((t.config_changes, t.last_config_hash), (0, Some(42)));
+}
+
+#[test]
+fn log_lines_written_before_stamps_still_parse() {
+    let line =
+        r#"{"event":"gate_block","ts":5,"session":"s","branch":"main","fingerprints":["a"]}"#;
+
+    let event: Event = serde_json::from_str(line).unwrap();
+
+    assert!(matches!(event, Event::GateBlock { stamp, .. } if stamp == Stamp::default()));
+}
+
+#[test]
+fn stamp_is_written_flat_next_to_the_branch() {
+    let event = Event::GateBlock {
+        ts: 5,
+        session: "s".into(),
+        branch: "main".into(),
+        stamp: Stamp {
+            worktree: "checkout".into(),
+            head: "abc123".into(),
+        },
+        scope: None,
+        fingerprints: vec![],
+    };
+
+    let json = serde_json::to_value(&event).unwrap();
+
+    assert_eq!(
+        (json["worktree"].as_str(), json["head"].as_str()),
+        (Some("checkout"), Some("abc123"))
+    );
 }

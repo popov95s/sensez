@@ -34,7 +34,7 @@ pub fn prompts_get(params: Option<&Value>) -> Result<Value, (i64, String)> {
     let text = format!(
         "Report the value sensez (the codebase-intelligence MCP server) provided. All \
          metrics are recorded automatically and are local-only \
-         (.sensez/local-metrics/), never exported — you do not report anything \
+         (.git/sensez/local-metrics/), never exported — you do not report anything \
          routine.\n\n\
          1. Call the sensez tool `brainz_report` with path = {path}.\n\
          2. Summarize impact-first: findings fixed after sensez reported them \

@@ -1,5 +1,5 @@
 //! Local-only usage metric types. Everything here serializes to plain JSON on
-//! the user's own disk under `.sensez/local-metrics/` — nothing is ever exported.
+//! the user's own disk in the repo's shared ledger — nothing is ever exported.
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -97,6 +97,8 @@ pub enum Event {
         session: String,
         /// Git branch at record time (empty when not a git repo / detached).
         branch: String,
+        #[serde(flatten)]
+        stamp: Stamp,
         ms: u64,
         /// What triggered the scan (gate vs. explicit call).
         origin: Origin,
@@ -122,6 +124,8 @@ pub enum Event {
         ts: u64,
         session: String,
         branch: String,
+        #[serde(flatten)]
+        stamp: Stamp,
         ms: u64,
         query_len: u64,
         hits: u64,
@@ -139,6 +143,8 @@ pub enum Event {
         ts: u64,
         session: String,
         branch: String,
+        #[serde(flatten)]
+        stamp: Stamp,
         /// Detector → resolved count + summed time-to-resolution.
         resolved: BTreeMap<String, Resolved>,
         /// Detector → reintroductions + summed resolved-interval.
@@ -151,6 +157,8 @@ pub enum Event {
         ts: u64,
         session: String,
         branch: String,
+        #[serde(flatten)]
+        stamp: Stamp,
         #[serde(skip_serializing_if = "Option::is_none", default)]
         scope: Option<String>,
         fingerprints: Vec<String>,
@@ -162,6 +170,8 @@ pub enum Event {
         ts: u64,
         session: String,
         branch: String,
+        #[serde(flatten)]
+        stamp: Stamp,
         pillar: String,
         action: String,
         count: u64,
@@ -183,7 +193,9 @@ impl Event {
     }
 }
 
+mod stamp;
 mod totals;
+pub use stamp::Stamp;
 pub use totals::Totals;
 #[cfg(test)]
 #[path = "events_tests.rs"]

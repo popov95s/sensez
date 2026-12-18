@@ -59,10 +59,11 @@ pub fn record_scan(
     } else {
         (BTreeMap::new(), BTreeMap::new())
     };
-    hub::push(root, move |session, branch| Event::Scan {
+    hub::push(root, move |session, branch, stamp| Event::Scan {
         ts: now,
         session,
         branch,
+        stamp,
         ms: elapsed.as_millis() as u64,
         origin,
         reported,
@@ -107,10 +108,11 @@ pub fn record_search(
     ms: u64,
 ) {
     let first_on_repo = store::load_totals(root).searches == 0 && hub::session_searches(root) == 0;
-    hub::push(root, |session, branch| Event::Search {
+    hub::push(root, |session, branch, stamp| Event::Search {
         ts: hub::now(),
         session,
         branch,
+        stamp,
         ms,
         query_len: query_len as u64,
         hits: hits as u64,
@@ -127,20 +129,22 @@ pub fn record_gate_block(root: &Path, scope: Option<&str>, report: &Value) {
         .flatten()
         .map(|p| p.key())
         .collect();
-    hub::push(root, move |session, branch| Event::GateBlock {
+    hub::push(root, move |session, branch, stamp| Event::GateBlock {
         ts: hub::now(),
         session,
         branch,
+        stamp,
         scope: scope.map(str::to_string),
         fingerprints,
     });
 }
 
 fn record_outcome(root: &Path, pillar: &str, action: &str, count: u64, detail: Option<String>) {
-    hub::push(root, |session, branch| Event::Outcome {
+    hub::push(root, |session, branch, stamp| Event::Outcome {
         ts: hub::now(),
         session,
         branch,
+        stamp,
         pillar: pillar.to_string(),
         action: action.to_string(),
         count,
@@ -151,6 +155,7 @@ fn record_outcome(root: &Path, pillar: &str, action: &str, count: u64, detail: O
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::brainz::ledger;
     use crate::test_support::GitTestRepo;
     use serde_json::json;
 
@@ -171,7 +176,7 @@ mod tests {
         let totals = store::load_totals(root);
         assert!(totals.resolved_by_detector.is_empty());
         assert!(totals.reintroduced_by_detector.is_empty());
-        assert!(!store::dir(root).join("last-scan.json").exists());
+        assert!(!ledger::dir(root).join("last-scan.json").exists());
     }
 
     #[test]
@@ -188,7 +193,7 @@ mod tests {
 
         record_scan(root, &seen, Duration::from_millis(1), None, Origin::Tool);
         crate::brainz::flush();
-        assert!(store::dir(root).join("last-scan.json").exists());
+        assert!(ledger::dir(root).join("last-scan.json").exists());
 
         assert!(repo.git(&["checkout", "--detach"]));
         record_scan(root, &gone, Duration::from_millis(1), None, Origin::Tool);

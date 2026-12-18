@@ -1,12 +1,12 @@
 //! Human triage of stale findings: persistent "debt" vs "false_positive"
 //! verdicts, recorded via the `brainz_triage` MCP tool on the user's behalf.
-//! Verdicts live in `.sensez/local-metrics/triage.json`, keyed by finding fingerprint,
+//! Verdicts live in `triage.json` in the shared ledger, keyed by finding fingerprint,
 //! and feed back into the metrics: triaged findings stop appearing as stale,
 //! and a vanished false positive is never counted as resolved value.
 
 use super::file_lock;
 use super::fingerprint::Namespace;
-use super::store;
+use super::{ledger, store};
 use anyhow::{anyhow, Context, Result};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -31,14 +31,14 @@ pub struct Verdict {
 pub type Triage = BTreeMap<String, Verdict>;
 
 pub fn load(root: &Path) -> Triage {
-    fs::read(store::dir(root).join("triage.json"))
+    fs::read(ledger::dir(root).join("triage.json"))
         .ok()
         .and_then(|bytes| serde_json::from_slice(&bytes).ok())
         .unwrap_or_default()
 }
 
 fn save(root: &Path, triage: &Triage) -> Result<()> {
-    let d = crate::dotdir::ensure(root, Some("local-metrics"))?;
+    let d = ledger::ensure(root)?;
     let json = serde_json::to_vec_pretty(triage).context("serializing triage")?;
     store::write_durable(&d.join("triage.json"), &json)
 }

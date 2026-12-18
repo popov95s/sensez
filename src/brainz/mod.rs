@@ -1,5 +1,5 @@
 //! Records how the MCP server is used and how often its findings lead to real
-//! fixes. Everything stays on disk under each repo's `.sensez/local-metrics/`.
+//! fixes. Everything stays on disk in each repo's shared ledger.
 
 mod aging;
 mod events;
@@ -8,6 +8,7 @@ mod fingerprint;
 mod flush;
 mod gate_memory;
 mod hub;
+mod ledger;
 mod ranking;
 mod recapture;
 mod recapture_state;

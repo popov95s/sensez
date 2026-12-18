@@ -38,7 +38,7 @@ impl Drop for FileLock {
 /// [`WARN_AFTER`]. Callers treat an error here as "skip this metrics write",
 /// never as a scan failure.
 pub(super) fn acquire(root: &Path, name: &str) -> Result<FileLock> {
-    let dir = crate::dotdir::ensure(root, Some("local-metrics"))?;
+    let dir = super::ledger::ensure(root)?;
     let path = dir.join(name);
 
     let file = OpenOptions::new()

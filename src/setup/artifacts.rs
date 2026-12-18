@@ -25,7 +25,7 @@ const CONFIG_TEMPLATE: &str = r#"# sensez — the structural maintainability lay
 [self_improvement]
 # sensez learns from each working session — which findings you fix, which you
 # dismiss as false positives — to tune what it surfaces and to show its value
-# (`brainz_report`). Stored ONLY under .sensez/local-metrics/ and NEVER transmitted
+# (`brainz_report`). Stored ONLY under .git/sensez/local-metrics/ and NEVER transmitted
 # anywhere regardless of this setting (see SECURITY.md). false stops even the
 # on-disk recording.
 enabled = true

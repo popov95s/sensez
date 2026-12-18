@@ -107,7 +107,7 @@ fn run_with_home(opts: InitOptions, home_override: Option<PathBuf>) -> Result<()
              sensez learns from this session — which findings you fix, which you \
              dismiss as false positives — to tune what it surfaces and to show \
              its value (`brainz_report`). That session data is saved ONLY on your \
-             disk (.sensez/local-metrics/) and is NEVER transmitted anywhere. \
+             disk (.git/sensez/local-metrics/) and is NEVER transmitted anywhere. \
              Declining stops the on-disk recording; sensez still works fully.",
             true,
         )?

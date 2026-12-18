@@ -2,7 +2,8 @@
 
 Sensez records how it is used and how often its findings lead to real fixes, so it
 can prove its worth and tune itself over time. **Everything is local-only.** It
-lives under each repo's `.sensez/local-metrics/` (gitignored). There is no
+lives in each repo's git directory, `.git/sensez/local-metrics/`, so every
+worktree of the repo feeds one ledger and nothing is ever committed. There is no
 OpenTelemetry, no network, no export of any kind. Disable per repo with:
 
 ```toml
@@ -28,6 +29,18 @@ participating files) — never line numbers or metric values — so moving code
 around never looks like a fix. Its **detector** is `pillar/<kind>`
 (e.g. `smells/god_module`, `dead_code/function`) or just the pillar for pillars
 without sub-kinds (`cycles`, `boundaries`, `duplication`).
+
+## Worktrees
+
+The ledger sits in the repo's shared git directory, so the main checkout and all
+linked worktrees append to the same files, and removing a worktree keeps its
+history. A project in a repo subdirectory keeps its own ledger under
+`.git/sensez/<subdirectory>/local-metrics/`. Outside git, the ledger stays in
+`.sensez/local-metrics/`. A ledger left in `.sensez/local-metrics/` by an older
+version moves into the shared directory the first time sensez writes metrics.
+
+Every event carries `worktree` (the checkout's directory name) and `head` (its
+`HEAD` commit), next to `session` and `branch`.
 
 ## Events (`events.jsonl`)
 

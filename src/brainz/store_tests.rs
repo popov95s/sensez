@@ -1,4 +1,4 @@
-use super::events::{Event, OutcomeKey, Totals};
+use super::events::{Event, OutcomeKey, Stamp, Totals};
 use super::fingerprint::{Aged, AgedEntry, Detector, Label, Namespace, ResolvedHistory};
 use super::store::*;
 use std::collections::BTreeMap;
@@ -17,6 +17,7 @@ fn totals_and_events_roundtrip() {
         ts: 1,
         session: "s".into(),
         branch: "main".into(),
+        stamp: Stamp::default(),
         pillar: "smells".into(),
         action: "fixed".into(),
         count: 1,
