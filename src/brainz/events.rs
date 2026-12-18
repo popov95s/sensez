@@ -181,6 +181,26 @@ pub enum Event {
 }
 
 impl Event {
+    pub fn branch(&self) -> &str {
+        match self {
+            Event::Scan { branch, .. }
+            | Event::Search { branch, .. }
+            | Event::AutoResolve { branch, .. }
+            | Event::GateBlock { branch, .. }
+            | Event::Outcome { branch, .. } => branch,
+        }
+    }
+
+    pub fn stamp(&self) -> &Stamp {
+        match self {
+            Event::Scan { stamp, .. }
+            | Event::Search { stamp, .. }
+            | Event::AutoResolve { stamp, .. }
+            | Event::GateBlock { stamp, .. }
+            | Event::Outcome { stamp, .. } => stamp,
+        }
+    }
+
     /// Record timestamp (unix seconds) — used to window the event log.
     pub fn ts(&self) -> u64 {
         match self {
