@@ -192,6 +192,14 @@ pub enum BrainzAction {
         #[arg(long)]
         json: bool,
     },
+    /// Print the recorded events as JSON lines, oldest first.
+    Export {
+        /// Repository root (default: current directory).
+        path: Option<PathBuf>,
+        /// Only events recorded on this branch.
+        #[arg(long)]
+        branch: Option<String>,
+    },
 }
 
 #[cfg(feature = "eyez")]

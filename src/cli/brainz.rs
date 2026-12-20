@@ -16,6 +16,13 @@ pub fn run_report(path: &Path, format: Format) -> Result<()> {
     Ok(())
 }
 
+pub fn run_export(path: &Path, branch: Option<&str>) -> Result<()> {
+    for event in crate::brainz::export_events(path, branch)? {
+        print_line(&event.to_string())?;
+    }
+    Ok(())
+}
+
 fn render(report: &Value) -> String {
     let resolved = pointer_u64(report, "/gate_conversion/resolved")
         .or_else(|| sum_counts(report.pointer("/all_time/resolved_by_detector")));

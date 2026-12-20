@@ -4,6 +4,7 @@ mod adoption;
 mod aging;
 mod branch_report;
 mod events;
+mod export;
 pub(crate) mod file_lock;
 mod fingerprint;
 mod flush;
@@ -27,6 +28,7 @@ mod usage;
 mod verdict;
 
 pub use events::Origin;
+pub use export::export_events;
 pub use flush::flush;
 pub use gate_memory::{finding_identities, retain_unseen_gate_findings};
 pub(crate) use hooks::observe_source_state;

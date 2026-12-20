@@ -301,6 +301,7 @@ Usage: brainz <COMMAND>
 
 Commands:
   report  Display local-only metrics showing what Sensez helped fix
+  export  Print the recorded events as JSON lines, oldest first
   help    Print this message or the help of the given subcommand(s)
 
 Options:
@@ -322,6 +323,25 @@ Arguments:
 Options:
       --json
           Emit the raw machine-readable metrics payload
+
+  -h, --help
+          Print help
+```
+
+## `sensez brainz export --help`
+
+```text
+Print the recorded events as JSON lines, oldest first
+
+Usage: export [OPTIONS] [PATH]
+
+Arguments:
+  [PATH]
+          Repository root (default: current directory)
+
+Options:
+      --branch <BRANCH>
+          Only events recorded on this branch
 
   -h, --help
           Print help
