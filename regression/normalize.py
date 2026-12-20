@@ -35,6 +35,9 @@ VOLATILE_KEYS = {
     "ms_per_kfile",
     "ms_per_kloc",
     "scan_ms_total",
+    "head",
+    "first_unix",
+    "last_unix",
 }
 
 
@@ -88,6 +91,8 @@ def _sort_known(obj: dict[str, JsonValue]) -> dict[str, JsonValue]:
     for key in ("duplication", "dead_code", "boundaries", "smells"):
         if isinstance(out.get(key), list):
             out[key] = sorted(out[key], key=_stable_json)
+    if isinstance(out.get("by_branch"), list):
+        out["by_branch"] = sorted(out["by_branch"], key=_stable_json)
     if isinstance(out.get("cycles"), list):
         out["cycles"] = sorted(out["cycles"], key=_cycle_key)
     if isinstance(out.get("tools"), list):

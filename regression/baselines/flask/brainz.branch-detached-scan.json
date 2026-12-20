@@ -17,6 +17,34 @@
     "searches": 0,
     "searches_zero_hit": 0
   },
+  "by_branch": [
+    {
+      "findings_change": null,
+      "findings_first_full_scan": 0,
+      "findings_last_full_scan": 0,
+      "full_scans": 1,
+      "gate_blocks": 0,
+      "reintroduced": 0,
+      "resolved": 0,
+      "scans": 1,
+      "worktrees": [
+        "repo"
+      ]
+    },
+    {
+      "findings_change": null,
+      "findings_first_full_scan": 1,
+      "findings_last_full_scan": 1,
+      "full_scans": 1,
+      "gate_blocks": 0,
+      "reintroduced": 0,
+      "resolved": 0,
+      "scans": 1,
+      "worktrees": [
+        "repo"
+      ]
+    }
+  ],
   "calibration": [],
   "config_issues": [],
   "config_pressure": {
@@ -40,7 +68,7 @@
   },
   "mean_resolution_days": {},
   "precision_by_detector": {},
-  "privacy": "local-only metrics from .sensez/local-metrics/ \u2014 never exported",
+  "privacy": "local-only metrics from .git/sensez/local-metrics/ \u2014 never exported",
   "recent_30d": {
     "fix_reintroductions_by_detector": {},
     "mean_resolution_days": {},
