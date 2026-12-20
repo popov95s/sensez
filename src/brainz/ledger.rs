@@ -2,18 +2,20 @@
 
 use crate::diff::git::{repo_location, RepoLocation};
 use anyhow::{Context, Result};
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, OnceLock, PoisonError};
 
 pub(super) fn dir(root: &Path) -> PathBuf {
-    match repo_location(root) {
+    match cached_location(root) {
         Some(location) => shared_dir(&location),
         None => legacy_dir(root),
     }
 }
 
 pub(super) fn ensure(root: &Path) -> Result<PathBuf> {
-    let Some(location) = repo_location(root) else {
+    let Some(location) = cached_location(root) else {
         return crate::dotdir::ensure(root, Some("local-metrics"));
     };
     let shared = shared_dir(&location);
@@ -22,6 +24,21 @@ pub(super) fn ensure(root: &Path) -> Result<PathBuf> {
         fs::create_dir_all(&shared).with_context(|| format!("creating {}", shared.display()))?;
     }
     Ok(shared)
+}
+
+/// [`repo_location`] without a `git` run per metrics file access.
+fn cached_location(root: &Path) -> Option<RepoLocation> {
+    static FOUND: OnceLock<Mutex<HashMap<PathBuf, RepoLocation>>> = OnceLock::new();
+    let mut found = FOUND
+        .get_or_init(Mutex::default)
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+    if let Some(location) = found.get(root) {
+        return Some(location.clone());
+    }
+    let location = repo_location(root)?;
+    found.insert(root.to_path_buf(), location.clone());
+    Some(location)
 }
 
 fn shared_dir(location: &RepoLocation) -> PathBuf {
