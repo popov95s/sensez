@@ -51,6 +51,21 @@
     "searches": 0,
     "searches_zero_hit": 0
   },
+  "by_branch": [
+    {
+      "findings_change": 1,
+      "findings_first_full_scan": 603,
+      "findings_last_full_scan": 604,
+      "full_scans": 4,
+      "gate_blocks": 1,
+      "reintroduced": 1,
+      "resolved": 1,
+      "scans": 6,
+      "worktrees": [
+        "zod"
+      ]
+    }
+  ],
   "calibration": [],
   "config_issues": [],
   "config_pressure": {
