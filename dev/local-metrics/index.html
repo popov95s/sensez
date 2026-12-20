@@ -21,7 +21,7 @@
       
       
       <link rel="icon" href="../assets/favicon.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -53,7 +53,7 @@
     
       <link rel="stylesheet" href="../stylesheets/brand.css">
     
-    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -513,6 +513,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#worktrees" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Worktrees
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#events-eventsjsonl" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -528,6 +539,17 @@
     <span class="md-ellipsis">
       
         usage_report output
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#exporting-events" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Exporting events
       
     </span>
   </a>
@@ -841,6 +863,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#worktrees" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Worktrees
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#events-eventsjsonl" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -856,6 +889,17 @@
     <span class="md-ellipsis">
       
         usage_report output
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#exporting-events" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Exporting events
       
     </span>
   </a>
@@ -893,8 +937,9 @@
 <h1 id="local-metrics">Local metrics</h1>
 <p>Sensez records how it is used and how often its findings lead to real fixes, so it
 can prove its worth and tune itself over time. <strong>Everything is local-only.</strong> It
-lives under each repo's <code>.sensez/local-metrics/</code> (gitignored). There is no
-OpenTelemetry, no network, no export of any kind. Disable per repo with:</p>
+lives in each repo's git directory, <code>.git/sensez/local-metrics/</code>, so every
+worktree of the repo feeds one ledger and nothing is ever committed. There is no
+OpenTelemetry, no network, nothing is uploaded. Disable per repo with:</p>
 <div class="highlight"><pre><span></span><code><span class="k">[self_improvement]</span>
 <span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span>
 </code></pre></div>
@@ -924,7 +969,7 @@ false-positive verdict).</p>
 <tr>
 <td><code>baselines.json</code>, <code>baselines/</code></td>
 <td>Per-branch fingerprint baseline + resolved-history (for reintroduction detection): an index of branches by last update, and one file per branch, rewritten only when it changes. Replaces the single <code>last-scan.json</code> of earlier releases on the first write.</td>
-<td>Capped at <strong>12 branches</strong> (LRU); resolved-history entries expire after <strong>30 days</strong>.</td>
+<td>Capped at <strong>64 branches</strong> (LRU); resolved-history entries expire after <strong>30 days</strong>.</td>
 </tr>
 <tr>
 <td><code>triage.json</code></td>
@@ -938,6 +983,18 @@ participating files) — never line numbers or metric values — so moving code
 around never looks like a fix. Its <strong>detector</strong> is <code>pillar/&lt;kind&gt;</code>
 (e.g. <code>smells/god_module</code>, <code>dead_code/function</code>) or just the pillar for pillars
 without sub-kinds (<code>cycles</code>, <code>boundaries</code>, <code>duplication</code>).</p>
+<h2 id="worktrees">Worktrees</h2>
+<p>The ledger sits in the repo's shared git directory, so the main checkout and all
+linked worktrees append to the same files, and removing a worktree keeps its
+history. A project in a repo subdirectory keeps its own ledger under
+<code>.git/sensez/&lt;subdirectory&gt;/local-metrics/</code>. Outside git, the ledger stays in
+<code>.sensez/local-metrics/</code>. A ledger left in <code>.sensez/local-metrics/</code> by an older
+version is merged into the shared one the first time sensez reads or writes
+metrics for that checkout, then removed. When a shared ledger already exists,
+old branch baselines are dropped and totals gain only the events still in the
+old log.</p>
+<p>Every event carries <code>worktree</code> (the checkout's directory name) and <code>head</code> (its
+<code>HEAD</code> commit), next to <code>session</code> and <code>branch</code>.</p>
 <h2 id="events-eventsjsonl">Events (<code>events.jsonl</code>)</h2>
 <ul>
 <li><strong><code>scan</code></strong> — a scan ran. Carries <code>origin</code> (<code>tool</code> | <code>gate</code> | <code>cli</code>), per-detector
@@ -982,9 +1039,23 @@ without sub-kinds (<code>cycles</code>, <code>boundaries</code>, <code>duplicati
   to act on (Sensez never edits its own config).</li>
 <li><strong><code>recent_30d</code></strong> — the trust signals recomputed over the trailing 30 days, so
   trend is visible, not just the all-time average.</li>
+<li><strong><code>by_branch</code></strong> — the 20 most recently active branches: worktrees used, latest
+  <code>head</code>, scans, gate blocks, findings fixed and reintroduced, and
+  <code>findings_change</code> (findings in the last scan minus the first, so negative is
+  an improvement). It is <code>null</code> until a branch has two scans, and for
+  <code>unbranched</code>, which pools detached checkouts. Findings count as fixed when
+  they vanish between scans, so code removed or merged in from another branch is
+  counted too.</li>
 <li><strong><code>stale_findings</code></strong> / <strong><code>triaged</code></strong> — findings unresolved &gt; 7 days (triage
   candidates) and the verdicts already recorded.</li>
 </ul>
+<h2 id="exporting-events">Exporting events</h2>
+<div class="highlight"><pre><span></span><code>sensez<span class="w"> </span>brainz<span class="w"> </span><span class="nb">export</span><span class="w"> </span>.<span class="w">                  </span><span class="c1"># every recorded event</span>
+sensez<span class="w"> </span>brainz<span class="w"> </span><span class="nb">export</span><span class="w"> </span>.<span class="w"> </span>--branch<span class="w"> </span>my-fix<span class="w">  </span><span class="c1"># one branch</span>
+</code></pre></div>
+<p>Prints <code>events.jsonl</code> as JSON lines, oldest first. Each line carries <code>session</code>,
+<code>branch</code>, <code>worktree</code> and <code>head</code>, so it can be grouped by run, branch or commit
+with any JSON tool.</p>
 <h2 id="how-the-metrics-feed-back">How the metrics feed back</h2>
 <p>The collected data changes presentation, never the rules:</p>
 <ul>

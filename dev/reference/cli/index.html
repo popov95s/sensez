@@ -21,7 +21,7 @@
       
       
       <link rel="icon" href="../../assets/favicon.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -53,7 +53,7 @@
     
       <link rel="stylesheet" href="../../stylesheets/brand.css">
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -538,6 +538,17 @@
     <span class="md-ellipsis">
       
         sensez brainz report --help
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sensez-brainz-export-help" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        sensez brainz export --help
       
     </span>
   </a>
@@ -1090,6 +1101,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#sensez-brainz-export-help" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        sensez brainz export --help
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#sensez-eyez-help" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1448,6 +1470,7 @@ Usage: brainz &lt;COMMAND&gt;
 
 Commands:
   report  Display local-only metrics showing what Sensez helped fix
+  export  Print the recorded events as JSON lines, oldest first
   help    Print this message or the help of the given subcommand(s)
 
 Options:
@@ -1466,6 +1489,22 @@ Arguments:
 Options:
       --json
           Emit the raw machine-readable metrics payload
+
+  -h, --help
+          Print help
+</code></pre></div>
+<h2 id="sensez-brainz-export-help"><code>sensez brainz export --help</code></h2>
+<div class="highlight"><pre><span></span><code>Print the recorded events as JSON lines, oldest first
+
+Usage: export [OPTIONS] [PATH]
+
+Arguments:
+  [PATH]
+          Repository root (default: current directory)
+
+Options:
+      --branch &lt;BRANCH&gt;
+          Only events recorded on this branch
 
   -h, --help
           Print help
