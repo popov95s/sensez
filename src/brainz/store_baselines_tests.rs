@@ -152,3 +152,33 @@ fn stale_expected_update_writes_nothing() {
     assert_eq!(load_fingerprints(root, "main"), prints("alpha", 1));
     assert_eq!(branch_updated(root, "main"), Some(5));
 }
+
+#[test]
+fn a_whole_module_baseline_saved_under_its_symbol_list_loads_under_the_module() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    let entry = AgedEntry {
+        first_seen: 1,
+        label: Label::DeadCode {
+            module: "app".to_string(),
+            symbol: "a, b".to_string(),
+            symbol_kind: "module".to_string(),
+        },
+        class: Detector::DeadCode {
+            symbol_kind: "module".to_string(),
+        },
+    };
+    let current = crate::fingerprints::hex(entry.label.whole_module_hash().unwrap());
+    let saved = BTreeMap::from([(
+        Pillar::DeadCode,
+        BTreeMap::from([("symbol-list-key".to_string(), entry)]),
+    )]);
+    save_fingerprints(root, "main", &saved, &ResolvedHistory::new(), 1).unwrap();
+
+    let loaded = load_fingerprints(root, "main");
+
+    assert_eq!(
+        loaded[&Pillar::DeadCode].keys().collect::<Vec<_>>(),
+        [&current]
+    );
+}

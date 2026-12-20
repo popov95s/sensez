@@ -1,4 +1,5 @@
 use crate::report::SmellKind;
+use crate::spine::ir::SymbolKind;
 use serde::{Deserialize, Serialize};
 use std::fmt::{Display, Formatter};
 
@@ -49,6 +50,22 @@ pub enum Label {
         file: String,
         symbol: String,
     },
+}
+
+impl Label {
+    /// A whole-module finding is named after its unused symbols, so only the module identifies it.
+    pub fn whole_module_hash(&self) -> Option<u64> {
+        let Label::DeadCode {
+            module,
+            symbol_kind,
+            ..
+        } = self
+        else {
+            return None;
+        };
+        (symbol_kind == SymbolKind::Module.as_str())
+            .then(|| crate::fingerprints::hash_parts(&[module, symbol_kind]))
+    }
 }
 
 impl Display for Label {

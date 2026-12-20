@@ -1,7 +1,7 @@
 //! Per-branch fingerprint baselines.
 
 use super::super::file_lock;
-use super::super::fingerprint::{Aged, ResolvedHistory};
+use super::super::fingerprint::{rekey_whole_modules, Aged, ResolvedHistory};
 use super::{json_file, ledger, write_durable};
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
@@ -54,10 +54,14 @@ fn load_index(root: &Path) -> BranchIndex {
 
 fn load_branch(root: &Path, index: &BranchIndex, branch: &str) -> Option<BranchData> {
     let entry = index.branches.get(branch)?;
-    match &entry.inline {
-        Some(inline) => Some(inline.clone()),
-        None => Some(json_file::load_or_default(&branch_path(root, branch))),
-    }
+    let data: BranchData = match &entry.inline {
+        Some(inline) => inline.clone(),
+        None => json_file::load_or_default(&branch_path(root, branch)),
+    };
+    Some(BranchData {
+        prints: rekey_whole_modules(data.prints),
+        history: data.history,
+    })
 }
 
 /// Last persisted update time for `branch`, if a baseline exists.
