@@ -1,25 +1,18 @@
 //! Function-scope bound-name analysis for Rust duplication normalization.
-//!
-//! Mirrors the Python/JS analysis: a name local to a function (its parameters,
-//! or a `let`/`for`/`if let` binding in its body) is the only thing a real
-//! clone may freely rename, so it collapses to one lexeme code. Field names,
-//! free names, types, and literals are kept verbatim.
 
 use crate::profiles::lexeme::BoundNames;
+use crate::profiles::node_names::NodeNames;
 use tree_sitter::Node;
 
-/// Names bound within `func` (parameters + body bindings), not descending into
-/// nested function/closure scopes.
+/// Names bound within `func`, excluding nested function and closure scopes.
 pub fn bound_names(func: Node, src: &[u8]) -> BoundNames {
     let mut set = BoundNames::default();
-    // `function_item` has a `parameters` list; `closure_expression` has
-    // `closure_parameters` (patterns directly as children).
-    if let Some(params) = func.child_by_field_name("parameters") {
+    if let Some(params) = func.field("parameters") {
         let mut cursor = params.walk();
         for p in params.named_children(&mut cursor) {
-            match p.kind() {
+            match p.kind_name() {
                 "parameter" => {
-                    if let Some(pat) = p.child_by_field_name("pattern") {
+                    if let Some(pat) = p.field("pattern") {
                         collect_pattern(pat, src, &mut set);
                     }
                 }
@@ -28,7 +21,7 @@ pub fn bound_names(func: Node, src: &[u8]) -> BoundNames {
             }
         }
     }
-    if let Some(body) = func.child_by_field_name("body") {
+    if let Some(body) = func.field("body") {
         collect_targets(body, src, &mut set);
     }
     set
@@ -38,16 +31,16 @@ pub fn bound_names(func: Node, src: &[u8]) -> BoundNames {
 fn collect_targets(node: Node, src: &[u8], set: &mut BoundNames) {
     let mut cursor = node.walk();
     for child in node.named_children(&mut cursor) {
-        match child.kind() {
+        match child.kind_name() {
             "function_item" | "closure_expression" => {} // separate scope
             "let_declaration" | "let_condition" => {
-                if let Some(pat) = child.child_by_field_name("pattern") {
+                if let Some(pat) = child.field("pattern") {
                     collect_pattern(pat, src, set);
                 }
                 collect_targets(child, src, set);
             }
             "for_expression" => {
-                if let Some(pat) = child.child_by_field_name("pattern") {
+                if let Some(pat) = child.field("pattern") {
                     collect_pattern(pat, src, set);
                 }
                 collect_targets(child, src, set);
@@ -57,18 +50,16 @@ fn collect_targets(node: Node, src: &[u8], set: &mut BoundNames) {
     }
 }
 
-/// Names introduced by a binding pattern (identifier or destructuring). The
-/// constructor path of `Some(x)` / `Point { x, y }` is a *type*, not a binding,
-/// so the `type` field child is skipped.
+/// Names introduced by a binding pattern (identifier or destructuring).
 fn collect_pattern(node: Node, src: &[u8], set: &mut BoundNames) {
-    match node.kind() {
+    match node.kind_name() {
         "identifier" | "shorthand_field_identifier" => {
             if let Ok(t) = node.utf8_text(src) {
                 set.insert(crate::profiles::lexeme::hash(t));
             }
         }
         "tuple_struct_pattern" | "struct_pattern" => {
-            let type_id = node.child_by_field_name("type").map(|t| t.id());
+            let type_id = node.field("type").map(|t| t.id());
             let mut cursor = node.walk();
             for child in node.named_children(&mut cursor) {
                 if Some(child.id()) != type_id {

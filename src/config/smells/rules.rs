@@ -1,3 +1,4 @@
+use super::knob_table::{knob, knob_error, knob_names};
 use super::knobs::{Smells, Strictness};
 use super::raw::RuleRaw;
 use super::strictness;
@@ -7,10 +8,8 @@ use std::collections::BTreeMap;
 /// Apply one `rules` scope's knobs/actions/enabled flags to `smells`.
 pub(super) fn apply_rules(
     smells: &mut Smells,
-    scope: &str,
     rules: &BTreeMap<SmellKind, RuleRaw>,
 ) -> Result<(), String> {
-    validate_rule_keys(scope, rules)?;
     for (&kind, rule) in rules {
         let recognized = rule
             .knobs
@@ -22,32 +21,12 @@ pub(super) fn apply_rules(
             smells.actions.insert(kind, action);
         }
         if let Some(enabled) = rule.enabled {
-            set_rule_enabled(smells, kind, enabled);
-        } else if recognized {
-            set_rule_enabled(smells, kind, true);
+            smells.set_enabled(kind, enabled);
+        } else if recognized || rule.action.is_some() {
+            smells.set_enabled(kind, true);
         }
     }
     Ok(())
-}
-
-fn validate_rule_keys(scope: &str, rules: &BTreeMap<SmellKind, RuleRaw>) -> Result<(), String> {
-    let unknown: Vec<_> = rules
-        .iter()
-        .flat_map(|(&kind, rule)| {
-            rule.knobs
-                .keys()
-                .filter(move |key| !is_rule_key(kind, key))
-                .map(move |key| format!("{kind}.{key}"))
-        })
-        .collect();
-    if unknown.is_empty() {
-        Ok(())
-    } else {
-        Err(format!(
-            "unknown [smells.{scope}.rules] key(s): {}",
-            unknown.join(", ")
-        ))
-    }
 }
 
 fn apply_rule_knob(
@@ -56,55 +35,21 @@ fn apply_rule_knob(
     key: &str,
     value: &toml::Value,
 ) -> Result<bool, String> {
-    if let Some(s) = value.as_str() {
-        return apply_string_knob(smells, kind, key, s);
-    }
     if strictness::is_string_rule_knob(kind, key) {
-        return Err(format!("[smells.rules.{kind}] {key} must be a string"));
-    }
-    if let Some(b) = value.as_bool() {
-        let matched = match (kind, key) {
-            (SmellKind::MutatedParameter, "include_attributes") => {
-                smells.param_attr_mutation = b;
-                true
-            }
-            _ => false,
-        };
-        return Ok(matched);
-    }
-    if bool_rule_knobs(kind).contains(&key) {
-        return Err(format!("[smells.rules.{kind}] {key} must be a boolean"));
-    }
-    let Some(n) = value.as_integer() else {
-        return if integer_rule_knobs(kind).contains(&key) {
-            Err(format!("[smells.rules.{kind}] {key} must be an integer"))
-        } else {
-            Ok(false)
-        };
-    };
-    if n < 0 {
-        return Err(format!("[smells.rules.{kind}] {key} must be non-negative"));
-    }
-    Ok(apply_integer_knob(smells, kind, key, n as usize))
-}
-
-fn apply_string_knob(
-    smells: &mut Smells,
-    kind: SmellKind,
-    key: &str,
-    value: &str,
-) -> Result<bool, String> {
-    match (kind, key) {
-        _ if strictness::is_string_rule_knob(kind, key) => set_strictness_knob(
+        let level = value
+            .as_str()
+            .ok_or_else(|| knob_error(kind, key, "a string"))?;
+        return set_strictness_knob(
             smells,
             kind,
-            strictness::parse_strictness(kind, key, value)?,
-        ),
-        _ if integer_rule_knobs(kind).contains(&key) => {
-            Err(format!("[smells.rules.{kind}] {key} must be an integer"))
-        }
-        _ => Ok(false),
+            strictness::parse_strictness(kind, key, level)?,
+        );
     }
+    let Some(knob) = knob(kind, key) else {
+        return Ok(false);
+    };
+    knob.apply(smells, kind, key, value)?;
+    Ok(true)
 }
 
 fn set_strictness_knob(
@@ -112,109 +57,31 @@ fn set_strictness_knob(
     kind: SmellKind,
     value: Strictness,
 ) -> Result<bool, String> {
-    match kind {
-        SmellKind::LooseTyping => {
-            smells.loose_typing_strictness = value;
-            Ok(true)
-        }
-        _ => Err(format!("[smells.rules.{kind}] has no strictness storage")),
-    }
-}
-
-fn apply_integer_knob(smells: &mut Smells, kind: SmellKind, key: &str, n: usize) -> bool {
-    match (kind, key) {
-        (SmellKind::SplitVariable, "min_assigns") => set(&mut smells.split_variable_min_assigns, n),
-        (SmellKind::LongFunction, "max_lines") => set(&mut smells.max_function_lines, n),
-        (SmellKind::LargeClass, "max_methods") => set(&mut smells.max_class_methods, n),
-        (SmellKind::LongParameterList, "max_params") => set(&mut smells.max_params, n),
-        (SmellKind::TooManyReturns, "max_returns") => set(&mut smells.max_returns, n),
-        (SmellKind::HighComplexity, "max_cyclomatic") => set(&mut smells.max_cyclomatic, n),
-        (SmellKind::HighCognitiveComplexity, "max_cognitive") => set(&mut smells.max_cognitive, n),
-        (SmellKind::DeepNesting, "max_nesting") => set(&mut smells.max_nesting, n),
-        (SmellKind::MessageChain, "max_depth") => set(&mut smells.max_chain_depth, n),
-        (SmellKind::RedundantWrapperChain, "max_depth") => set(&mut smells.max_wrapper_depth, n),
-        (SmellKind::DataClump, "min_fields") => set(&mut smells.data_clump_min_fields, n),
-        (SmellKind::DataClump, "min_occurrences") => set(&mut smells.data_clump_min_occurrences, n),
-        (SmellKind::ShotgunSurgeryHazard, "min_blast") => {
-            set(&mut smells.shotgun_blast_threshold, n)
-        }
-        (SmellKind::GodModule, "min_fan") => set(&mut smells.god_module_fan, n),
-        (SmellKind::NarratingCode, "min_comment_lines") => set(&mut smells.min_comment_lines, n),
-        (SmellKind::NarratingCode, "max_comment_ratio_percent") => {
-            set(&mut smells.max_comment_ratio_percent, n)
-        }
-        (SmellKind::BooleanBlindness, "max_bool_params") => set(&mut smells.max_bool_params, n),
-        (SmellKind::TuplePacking, "max_tuple_return") => set(&mut smells.max_tuple_return, n),
-        (SmellKind::ImplicitSchema, "min_keys") => set(&mut smells.implicit_schema_min_keys, n),
-        (SmellKind::HeavyNestedFunction, "max_lines") => {
-            set(&mut smells.max_nested_function_lines, n)
-        }
-        _ => false,
-    }
-}
-
-fn set(slot: &mut usize, value: usize) -> bool {
+    let slot = match kind {
+        SmellKind::LooseTyping => &mut smells.loose_typing_strictness,
+        SmellKind::MagicStringDefault => &mut smells.magic_string_default_strictness,
+        SmellKind::NestedTernary => &mut smells.nested_ternary_strictness,
+        SmellKind::SwallowedErrorSentinel => &mut smells.swallowed_error_strictness,
+        SmellKind::MockedSubject => &mut smells.mocked_subject_strictness,
+        SmellKind::TypeEscapeCast => &mut smells.type_escape_strictness,
+        SmellKind::NamePromiseMismatch => &mut smells.name_promise_strictness,
+        _ => return Err(format!("[smells.rules.{kind}] has no strictness storage")),
+    };
     *slot = value;
-    true
+    Ok(true)
 }
 
-fn is_rule_key(kind: SmellKind, key: &str) -> bool {
-    matches!(key, "enabled" | "action")
-        || integer_rule_knobs(kind).contains(&key)
-        || strictness::is_string_rule_knob(kind, key)
-}
+const COMMON_RULE_KEYS: [&str; 2] = ["enabled", "action"];
 
-fn integer_rule_knobs(kind: SmellKind) -> &'static [&'static str] {
-    match kind {
-        SmellKind::SplitVariable => &["min_assigns"],
-        SmellKind::MutatedParameter => &["include_attributes"],
-        SmellKind::LongFunction | SmellKind::HeavyNestedFunction => &["max_lines"],
-        SmellKind::LargeClass => &["max_methods"],
-        SmellKind::LongParameterList => &["max_params"],
-        SmellKind::TooManyReturns => &["max_returns"],
-        SmellKind::HighComplexity => &["max_cyclomatic"],
-        SmellKind::HighCognitiveComplexity => &["max_cognitive"],
-        SmellKind::DeepNesting => &["max_nesting"],
-        SmellKind::MessageChain | SmellKind::RedundantWrapperChain => &["max_depth"],
-        SmellKind::DataClump => &["min_fields", "min_occurrences"],
-        SmellKind::ShotgunSurgeryHazard => &["min_blast"],
-        SmellKind::GodModule => &["min_fan"],
-        SmellKind::NarratingCode => &["min_comment_lines", "max_comment_ratio_percent"],
-        SmellKind::BooleanBlindness => &["max_bool_params"],
-        SmellKind::MagicStringDefault => &[],
-        SmellKind::TuplePacking => &["max_tuple_return"],
-        SmellKind::ImplicitSchema => &["min_keys"],
-        _ => &[],
-    }
-}
-
-fn bool_rule_knobs(kind: SmellKind) -> &'static [&'static str] {
-    match kind {
-        SmellKind::MutatedParameter => &["include_attributes"],
-        _ => &[],
-    }
-}
-
-fn set_rule_enabled(smells: &mut Smells, kind: SmellKind, enabled: bool) {
-    match kind {
-        SmellKind::MagicNumbers => smells.magic_numbers = enabled,
-        SmellKind::NarratingCode => smells.narrating_code = enabled,
-        SmellKind::HighComplexity => smells.cyclomatic_complexity = enabled,
-        SmellKind::LongFunction => smells.long_function = enabled,
-        SmellKind::LongParameterList => smells.long_parameter_list = enabled,
-        SmellKind::TooManyReturns => smells.too_many_returns = enabled,
-        SmellKind::SplitVariable => smells.split_variable = enabled,
-        SmellKind::LooseTyping => smells.loose_typing = enabled,
-        SmellKind::MagicStringDefault => smells.magic_string_default = enabled,
-        SmellKind::TuplePacking => smells.tuple_packing = enabled,
-        SmellKind::MutatedParameter => smells.param_mutation = enabled,
-        SmellKind::ReassignedParameter => smells.param_reassignment = enabled,
-        SmellKind::LiteralMembership => smells.literal_membership = enabled,
-        _ => {}
-    }
-    if enabled {
-        smells.disabled.retain(|disabled| *disabled != kind);
-    } else if !smells.disabled.contains(&kind) {
-        smells.disabled.push(kind);
-    }
+/// Every key a `[smells.rules.<kind>]` table accepts.
+pub(crate) fn rule_keys(kind: SmellKind) -> Vec<&'static str> {
+    let strictness_knobs = strictness::STRICTNESS_RULES
+        .iter()
+        .filter(|rule| rule.kind == kind)
+        .map(|rule| rule.knob);
+    COMMON_RULE_KEYS
+        .into_iter()
+        .chain(knob_names(kind))
+        .chain(strictness_knobs)
+        .collect()
 }

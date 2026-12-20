@@ -1,110 +1,158 @@
-//! Comment-backed semantic duplication.
-//!
-//! This pass is intentionally conservative: structure creates candidates, but
-//! comments/docstrings decide whether two candidates share enough documented
-//! intent to report. The embedding layer is best at "same thing in words", not
-//! at proving code equivalence, so exact/near-miss clone detection remains the
-//! high-confidence core.
-
+mod candidates;
+mod intent;
 mod keying;
+mod shingles;
+mod vectors;
+mod verdict;
 
 use crate::config::model::SemanticDuplication;
-use crate::eyez;
-use crate::eyez::semantic_cache::BundleInput;
 use crate::eyez::DocKind;
-use crate::report::{ActionLevel, CloneClass, CloneOccurrence};
-use crate::spine::parser::tokens::StructuralToken;
+use crate::report::{CloneClass, CloneDetector, CloneOccurrence, ScanIssue, ScanStage};
 use crate::spine::parser::{FunctionUnit, ParsedFile};
 use rustc_hash::{FxHashMap, FxHashSet};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
-use keying::{bundle_key, pair_key};
+use candidates::{common_items, similar_pairs, without_common};
+use keying::text_key;
+use shingles::{jaccard, shingles, words};
+use vectors::{vectors_for, Slot, Vectors};
+use verdict::Scores;
 const MIN_SIZE_RATIO: f32 = 0.55;
-const MIN_TOKENS: usize = 20;
+/// Doc-word Jaccard a pair needs before its doc comments are embedded and compared.
+const MIN_DOC_WORD_OVERLAP: f32 = 0.5;
+/// Items (shingles, doc words) in more than this share of units, and in more than a handful, cannot make a pair a candidate.
+const MAX_COMMON_SHARE: f32 = 0.01;
+const MIN_COMMON_USES: usize = 8;
+/// Signature-word Jaccard a pair needs before it is compared at all.
+const MIN_NAME_WORD_OVERLAP: f32 = 0.3;
+/// A signature word used by more than this share of functions (and by more than a handful) says nothing about intent.
+const MAX_WORD_SHARE: f32 = 0.02;
+const MIN_COMMON_WORD_USES: usize = 4;
 
 struct Unit {
     file: PathBuf,
     start: usize,
     end: usize,
     tokens: usize,
-    key: u64,
-    shape: BTreeMap<StructuralToken, usize>,
-    comment: String,
+    shingles: FxHashSet<u64>,
+    doc: Option<UnitText>,
+    signature_words: Vec<String>,
+    signature: Option<UnitText>,
+    source: Rc<str>,
 }
 
-struct Candidate {
-    left: usize,
-    right: usize,
-    shape_score: f32,
+impl Unit {
+    /// Whole-function source; built only for units that get embedded.
+    fn code(&self) -> String {
+        self.source
+            .lines()
+            .skip(self.start.saturating_sub(1))
+            .take((self.end + 1).saturating_sub(self.start.max(1)))
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+}
+
+struct UnitText {
+    key: u64,
+    text: String,
+    words: FxHashSet<u64>,
 }
 
 pub fn detect(
     files: &[&ParsedFile],
     config: &SemanticDuplication,
+    threshold: usize,
     root: Option<&Path>,
-) -> Vec<CloneClass> {
+) -> anyhow::Result<(Vec<CloneClass>, Vec<ScanIssue>)> {
     if !config.enabled {
-        return Vec::new();
+        return Ok((Vec::new(), Vec::new()));
     }
-    let units = collect_units(files, config.comment_required);
-    if units.len() < 2 {
-        return Vec::new();
-    }
-    let candidates = candidate_pairs(&units, config.min_shape_score);
+    let (mut units, issues) = collect_units(files, config, threshold);
+    keep_distinctive_signatures(&mut units);
+    let candidates = candidate_pairs(&units, config);
     if candidates.is_empty() {
-        return Vec::new();
+        return Ok((Vec::new(), issues));
     }
-    let vectors = match vectors_for(root, &units) {
-        Ok(vectors) if vectors.len() == units.len() => vectors,
-        Ok(vectors) => {
-            eprintln!(
-                "[sensez] semantic duplication: embedding returned {}/{} vectors; skipping pass",
-                vectors.len(),
-                units.len()
-            );
-            return Vec::new();
-        }
-        Err(err) => {
-            eprintln!("[sensez] semantic duplication unavailable: {err:#}");
-            return Vec::new();
-        }
-    };
-    findings(units, candidates, &vectors, config.comment_boost_score)
+    let vectors = vectors_for(root, &units, &candidates)?;
+    Ok((findings(&units, candidates, &vectors, config), issues))
 }
 
-fn collect_units(files: &[&ParsedFile], comment_required: bool) -> Vec<Unit> {
+fn collect_units(
+    files: &[&ParsedFile],
+    config: &SemanticDuplication,
+    threshold: usize,
+) -> (Vec<Unit>, Vec<ScanIssue>) {
     let mut out = Vec::new();
+    let mut issues = Vec::new();
     for file in files {
-        let file_hash = file.fingerprint.content;
+        let source: Rc<str> = match std::fs::read(&file.path) {
+            Ok(bytes) => String::from_utf8_lossy(&bytes).into(),
+            Err(err) => {
+                issues.push(unreadable(&file.path, &err));
+                continue;
+            }
+        };
         let comments = comment_bundles(file);
         for func in super::top_level_functions(file) {
-            if let Some((symbol_path, comment)) = comment_for(&comments, func, comment_required) {
-                let (tokens, shape) = function_shape(file, func);
-                if tokens >= MIN_TOKENS {
-                    let key = bundle_key(
-                        file_hash,
-                        &file.path,
-                        &symbol_path,
-                        func,
-                        tokens,
-                        &shape,
-                        &comment,
-                    );
-                    out.push(Unit {
-                        file: file.path.clone(),
-                        start: func.start_line,
-                        end: func.end_line,
-                        tokens,
-                        key,
-                        shape,
-                        comment,
-                    });
-                }
+            let comment = comment_for(&comments, func);
+            if comment.is_none() && config.comment_required {
+                continue;
             }
+            let tokens = super::near_miss::function_tokens(file, func);
+            if tokens.len() < threshold {
+                continue;
+            }
+            out.push(Unit {
+                file: file.path.clone(),
+                start: func.start_line,
+                end: func.end_line,
+                tokens: tokens.len(),
+                shingles: shingles(&tokens),
+                doc: comment.map(unit_text),
+                signature_words: intent::signature_words(func),
+                signature: None,
+                source: Rc::clone(&source),
+            });
         }
     }
-    out
+    (out, issues)
+}
+
+fn unreadable(path: &Path, err: &std::io::Error) -> ScanIssue {
+    ScanIssue {
+        stage: ScanStage::Analyze,
+        file: Some(path.to_path_buf()),
+        message: format!("duplication.semantic skipped {}: {err}", path.display()),
+    }
+}
+
+/// Signatures built only from words few functions in the codebase use.
+fn keep_distinctive_signatures(units: &mut [Unit]) {
+    let common = common_items(
+        units.iter().map(|unit| &unit.signature_words),
+        MAX_WORD_SHARE,
+        MIN_COMMON_WORD_USES,
+    );
+    for unit in units.iter_mut() {
+        let words: Vec<&str> = unit
+            .signature_words
+            .iter()
+            .filter(|word| !common.contains(*word))
+            .map(String::as_str)
+            .collect();
+        unit.signature = (words.len() >= 2).then(|| unit_text(words.join(" ")));
+    }
+}
+
+fn unit_text(text: String) -> UnitText {
+    UnitText {
+        key: text_key(&text),
+        words: words(&text),
+        text,
+    }
 }
 
 fn comment_bundles(file: &ParsedFile) -> FxHashMap<String, (usize, DocKind, String)> {
@@ -138,9 +186,8 @@ fn comment_bundles(file: &ParsedFile) -> FxHashMap<String, (usize, DocKind, Stri
 fn comment_for(
     comments: &FxHashMap<String, (usize, DocKind, String)>,
     func: &FunctionUnit,
-    comment_required: bool,
-) -> Option<(String, String)> {
-    let commented = comments
+) -> Option<String> {
+    comments
         .iter()
         .filter(|(symbol, (line, kind, text))| {
             last_segment(symbol) == func.name
@@ -151,11 +198,7 @@ fn comment_for(
                 && text.split_whitespace().count() >= 5
         })
         .min_by_key(|(_, (line, _, _))| line.abs_diff(func.start_line))
-        .map(|(symbol, (_, _, text))| (symbol.to_owned(), text.trim().to_owned()));
-    if commented.is_some() || comment_required {
-        return commented;
-    }
-    Some((func.name.clone(), format!("function {}", func.name)))
+        .map(|(_, (_, _, text))| text.trim().to_owned())
 }
 
 fn last_segment(symbol: &str) -> &str {
@@ -165,133 +208,80 @@ fn last_segment(symbol: &str) -> &str {
         .unwrap_or(symbol)
 }
 
-fn function_shape(
-    file: &ParsedFile,
-    func: &FunctionUnit,
-) -> (usize, BTreeMap<StructuralToken, usize>) {
-    let range = super::span_index_range(file, func.start_line, func.end_line);
-    let mut shape = BTreeMap::new();
-    for tok in &file.walked.syntax.tokens[range] {
-        *shape.entry(*tok).or_insert(0) += 1;
-    }
-    (shape.values().sum(), shape)
+/// Cross-file, size-compatible pairs sharing enough structure or doc words to possibly report.
+fn candidate_pairs(units: &[Unit], config: &SemanticDuplication) -> Vec<(usize, usize)> {
+    let no_words = FxHashSet::default();
+    let shingles: Vec<&FxHashSet<u64>> = units.iter().map(|unit| &unit.shingles).collect();
+    let doc_words: Vec<&FxHashSet<u64>> = units
+        .iter()
+        .map(|unit| unit.doc.as_ref().map_or(&no_words, |doc| &doc.words))
+        .collect();
+    let name_words: Vec<&FxHashSet<u64>> = units
+        .iter()
+        .map(|unit| {
+            unit.signature
+                .as_ref()
+                .map_or(&no_words, |name| &name.words)
+        })
+        .collect();
+    let mut pairs = informative_pairs(&shingles, verdict::min_structure(config));
+    pairs.extend(informative_pairs(&doc_words, MIN_DOC_WORD_OVERLAP));
+    pairs.extend(similar_pairs(&name_words, MIN_NAME_WORD_OVERLAP));
+    pairs
+        .into_iter()
+        .filter(|&(left, right)| size_compatible(&units[left], &units[right]))
+        .collect()
 }
 
-fn candidate_pairs(units: &[Unit], min_shape_score: u8) -> Vec<Candidate> {
-    let threshold = score_threshold(min_shape_score);
-    let mut order: Vec<usize> = (0..units.len()).collect();
-    order.sort_by_key(|&index| units[index].tokens);
-
-    let mut out = Vec::new();
-    for (pos, &left) in order.iter().enumerate() {
-        let max_tokens = (units[left].tokens as f32 / MIN_SIZE_RATIO).ceil() as usize;
-        for &right in &order[pos + 1..] {
-            if units[right].tokens > max_tokens {
-                break; // sorted: every later unit is at least as big
-            }
-            if units[left].file == units[right].file {
-                continue;
-            }
-            let shape_score = cosine(&units[left].shape, &units[right].shape);
-            if shape_score >= threshold {
-                // Candidate indices must be in unit order (they index both
-                // `units` and the aligned vector list).
-                let (a, b) = if left < right {
-                    (left, right)
-                } else {
-                    (right, left)
-                };
-                out.push(Candidate {
-                    left: a,
-                    right: b,
-                    shape_score,
-                });
-            }
-        }
-    }
-    out
+/// Pairs that share enough of their uncommon items; items most units share would pair everything with everything.
+fn informative_pairs(sets: &[&FxHashSet<u64>], min_jaccard: f32) -> BTreeSet<(usize, usize)> {
+    let pruned = without_common(sets, MAX_COMMON_SHARE, MIN_COMMON_USES);
+    let refs: Vec<&FxHashSet<u64>> = pruned.iter().collect();
+    similar_pairs(&refs, min_jaccard)
 }
 
-fn vectors_for(root: Option<&Path>, units: &[Unit]) -> anyhow::Result<Vec<Vec<f32>>> {
-    let mut inputs = Vec::with_capacity(units.len());
-    let mut texts = Vec::with_capacity(units.len());
-    for unit in units {
-        let text = unit.comment.clone();
-        inputs.push(BundleInput {
-            key: unit.key,
-            text: text.clone(),
-        });
-        texts.push(text);
-    }
-    match root {
-        Some(root) => eyez::semantic_vectors(root, &inputs),
-        None => eyez::embed_texts(&texts),
-    }
+fn size_compatible(left: &Unit, right: &Unit) -> bool {
+    let (small, large) = (left.tokens.min(right.tokens), left.tokens.max(right.tokens));
+    left.file != right.file && small as f32 >= large as f32 * MIN_SIZE_RATIO
 }
 
 fn findings(
-    units: Vec<Unit>,
-    candidates: Vec<Candidate>,
-    vectors: &[Vec<f32>],
-    min_comment_score: u8,
+    units: &[Unit],
+    candidates: Vec<(usize, usize)>,
+    vectors: &Vectors,
+    config: &SemanticDuplication,
 ) -> Vec<CloneClass> {
-    let threshold = score_threshold(min_comment_score);
-    let mut seen = FxHashSet::default();
     let mut out = Vec::new();
-    for candidate in candidates {
-        let comment_score = dot(&vectors[candidate.left], &vectors[candidate.right]);
-        if comment_score < threshold {
+    for (left_index, right_index) in candidates {
+        let left = &units[left_index];
+        let right = &units[right_index];
+        let similarity = |slot| cosine(vectors, slot, left_index, right_index);
+        let scores = Scores {
+            structure: jaccard(&left.shingles, &right.shingles),
+            code: similarity(Slot::Code),
+            names: similarity(Slot::Name),
+            docs: similarity(Slot::Doc),
+        };
+        let Some(verdict) = verdict::verdict(&scores, config) else {
             continue;
-        }
-        let left = &units[candidate.left];
-        let right = &units[candidate.right];
-        if !seen.insert(pair_key(left, right)) {
-            continue;
-        }
+        };
         out.push(CloneClass {
-            action: ActionLevel::Advisory,
+            action: verdict::action(verdict),
             token_length: left.tokens.min(right.tokens),
             occurrences: vec![occurrence(left), occurrence(right)],
-            hint: Some(format!(
-                "comment-backed semantic clone: shape {:.2}, comments {:.2}",
-                candidate.shape_score, comment_score
-            )),
+            hint: Some(verdict::hint(verdict, &scores)),
+            detector: CloneDetector::Semantic { verdict },
+            absorbed: Vec::new(),
         });
     }
     out
 }
 
-fn score_threshold(score: u8) -> f32 {
-    (score.min(100) as f32) / 100.0
-}
-
-fn cosine(
-    left: &BTreeMap<StructuralToken, usize>,
-    right: &BTreeMap<StructuralToken, usize>,
-) -> f32 {
-    let dot: usize = left
-        .iter()
-        .map(|(tok, count)| count * right.get(tok).copied().unwrap_or(0))
-        .sum();
-    let left_norm = norm(left);
-    let right_norm = norm(right);
-    if left_norm == 0.0 || right_norm == 0.0 {
-        0.0
-    } else {
-        dot as f32 / (left_norm * right_norm)
-    }
-}
-
-fn norm(shape: &BTreeMap<StructuralToken, usize>) -> f32 {
-    shape
-        .values()
-        .map(|count| (count * count) as f32)
-        .sum::<f32>()
-        .sqrt()
-}
-
-fn dot(left: &[f32], right: &[f32]) -> f32 {
-    left.iter().zip(right).map(|(a, b)| a * b).sum()
+/// Dot product of two unit-norm embeddings; `None` when either is missing or not finite.
+fn cosine(vectors: &Vectors, slot: Slot, left: usize, right: usize) -> Option<f32> {
+    let (left, right) = (vectors.get(&(left, slot))?, vectors.get(&(right, slot))?);
+    let dot: f32 = left.iter().zip(right).map(|(a, b)| a * b).sum();
+    dot.is_finite().then_some(dot)
 }
 
 fn occurrence(unit: &Unit) -> CloneOccurrence {
@@ -303,4 +293,5 @@ fn occurrence(unit: &Unit) -> CloneOccurrence {
 }
 
 #[cfg(test)]
+#[path = "semantic_tests.rs"]
 mod tests;

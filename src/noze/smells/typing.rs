@@ -1,18 +1,12 @@
-//! Type-discipline smells (annotation-gated: unannotated code is skipped).
-//!
-//! - `loose_typing`: params/return typed as bare collections or `Any` where a
-//!   dataclass/model almost always belongs.
-//! - `magic_string_default`: fallback string literals (`or ""`, `|| "?"`,
-//!   `cond ? value : "?"`, or any other empty / 1-char sentinel) that hide
-//!   optionality behind a mandatory string contract.
-//! - `boolean_blindness`: more than `max_bool_params` bool parameters.
-//! - `tuple_packing`: position-based grouped data in returns.
-
-use super::{grouped_value_target, make, structure_target, SmellContext};
+use super::{magic_string, make, Measure, SmellContext};
 use crate::config::smells::{Smells, Strictness};
-use crate::profiles::typevocab::{base_type, LooseTypeKind};
+use crate::profiles::typevocab::{base_type, split_top_level, LooseTypeKind};
 use crate::report::{Severity, SmellFinding, SmellKind};
 use crate::spine::ir::FunctionUnit;
+use std::borrow::Cow;
+
+/// Widest same-primitive tuple still read as a vector, colour or range.
+const MAX_HOMOGENEOUS_TUPLE: usize = 4;
 
 pub fn detect(
     ctx: &SmellContext<'_>,
@@ -23,17 +17,17 @@ pub fn detect(
     for m in metrics {
         boolean_blindness(ctx, m, cfg, out);
 
-        if cfg.loose_typing {
+        if cfg.is_enabled(SmellKind::LooseTyping) {
             loose_typing(ctx, m, cfg, out);
         }
-        if cfg.magic_string_default && !m.short_string_fallback_lines.is_empty() {
-            magic_string_default(ctx, m, out);
+        if cfg.is_enabled(SmellKind::MagicStringDefault) {
+            magic_string::detect(ctx, m, cfg, out);
         }
-        if cfg.tuple_packing {
+        if cfg.is_enabled(SmellKind::TuplePacking) {
             tuple_packing(ctx, m, cfg, out);
         }
     }
-    if cfg.loose_typing && cfg.loose_typing_strictness == Strictness::High {
+    if cfg.is_enabled(SmellKind::LooseTyping) && cfg.loose_typing_strictness == Strictness::High {
         type_hiding_aliases(ctx, out);
     }
 }
@@ -45,90 +39,67 @@ fn loose_typing(
     cfg: &Smells,
     out: &mut Vec<SmellFinding>,
 ) {
-    let (offenders, param_escape) =
-        m.param_names
-            .iter()
-            .fold((Vec::new(), false), |(mut labels, escape), p| {
-                if matches!(p.as_str(), "self" | "cls" | "args" | "kwargs") {
-                    return (labels, escape);
-                }
-                if m.validated_names.contains(p) {
-                    return (labels, escape);
-                }
-                let next = ctx
-                    .type_hints
-                    .param_types
-                    .get(&(m.name.clone(), p.clone()))
-                    .and_then(|ty| {
-                        reportable_loose(ctx, ty, cfg.loose_typing_strictness)
-                            .map(|kind| (format!("{p}: {ty}"), kind))
-                    });
-                if let Some((label, kind)) = next {
-                    labels.push(label);
-                    (labels, escape || kind == LooseTypeKind::EscapeHatch)
-                } else {
-                    (labels, escape)
-                }
-            });
-    // Tuple returns are tuple_packing's finding — don't double-report here.
-    let ret = ctx
-        .type_hints
-        .return_types
-        .get(&m.name)
-        .and_then(|ty| reportable_return(ctx, ty, cfg.loose_typing_strictness));
+    let return_type = ctx.type_hints.return_type(m);
+    let guarded = return_type.and_then(|ty| ctx.type_vocabulary.guarded_param(ty));
+    let offenders: Vec<(String, LooseTypeKind)> = m
+        .param_names
+        .iter()
+        .filter(|p| !matches!(p.as_str(), "self" | "cls" | "args" | "kwargs"))
+        .filter(|p| !p.starts_with('_') && guarded != Some(p.as_str()))
+        .filter(|p| !m.validated_names.contains(*p))
+        .filter_map(|p| {
+            let ty = ctx.type_hints.param_type(m, p)?;
+            reportable_loose(ctx, ty, cfg.loose_typing_strictness)
+                .map(|kind| (format!("{}: {ty}", shown_param(p)), kind))
+        })
+        .collect();
+    let ret = return_type.and_then(|ty| reportable_return(ctx, ty, cfg.loose_typing_strictness));
     if offenders.is_empty() && ret.is_none() {
         return;
     }
     let mut parts = Vec::new();
     if !offenders.is_empty() {
-        parts.push(format!("params [{}]", offenders.join(", ")));
+        let labels: Vec<&str> = offenders.iter().map(|(label, _)| label.as_str()).collect();
+        parts.push(format!("params [{}]", labels.join(", ")));
     }
     if let Some((ty, _)) = ret {
         parts.push(format!("returns {ty}"));
     }
-    let any = param_escape || ret.is_some_and(|(_, kind)| kind == LooseTypeKind::EscapeHatch);
-    let severity = if any {
+    let kinds: Vec<LooseTypeKind> = offenders
+        .iter()
+        .map(|(_, kind)| *kind)
+        .chain(ret.map(|(_, kind)| kind))
+        .collect();
+    let severity = if kinds.contains(&LooseTypeKind::EscapeHatch) {
         Severity::Warning
     } else {
         Severity::Info
     };
+    let advice = if kinds.iter().all(|kind| *kind == LooseTypeKind::SafeTop) {
+        Cow::Borrowed(ctx.wording.safe_top_advice)
+    } else {
+        Cow::Owned(format!(
+            "replace loose types with {}; do not silence this with a shallow type alias",
+            ctx.wording.structure
+        ))
+    };
     out.push(make(
         SmellKind::LooseTyping,
-        format!(
-            "{} — replace loose types with {}; do not silence this with a shallow type alias",
-            parts.join("; "),
-            structure_target(ctx.language)
-        ),
+        format!("{} — {advice}", parts.join("; ")),
         ctx.path,
         m.start_line,
         &m.name,
         severity,
-        (offenders.len() + ret.is_some() as usize) as u32,
-        0,
+        Measure::new(offenders.len() + usize::from(ret.is_some()), 0),
     ));
 }
 
-/// Fallback string literals used to paper over optional/nullable values.
-fn magic_string_default(ctx: &SmellContext<'_>, m: &FunctionUnit, out: &mut Vec<SmellFinding>) {
-    let line = m
-        .short_string_fallback_lines
-        .first()
-        .copied()
-        .unwrap_or(m.start_line);
-    let count = m.short_string_fallback_lines.len();
-    out.push(make(
-        SmellKind::MagicStringDefault,
-        format!(
-            "{} fallback string literal(s) (`or \"\"` / `|| \"?\"` / other 0-1 char sentinels) — hidden sentinel values; prefer a tighter contract with an optional string value or a dedicated default",
-            count
-        ),
-        ctx.path,
-        line,
-        &m.name,
-        Severity::Warning,
-        count as u32,
-        0,
-    ));
+/// `{ … }` for a destructured parameter, else its name.
+fn shown_param(name: &str) -> &str {
+    match name {
+        "{}" => "{ … }",
+        _ => name,
+    }
 }
 
 /// More than `max_bool_params` bool-annotated parameters.
@@ -141,25 +112,23 @@ fn boolean_blindness(
     let bools = m
         .param_names
         .iter()
-        .filter_map(|p| ctx.type_hints.param_types.get(&(m.name.clone(), p.clone())))
+        .filter_map(|p| ctx.type_hints.param_type(m, p))
         .filter(|ty| ctx.type_vocabulary.is_bool(ty))
         .count();
     if bools > cfg.max_bool_params {
         out.push(make(
             SmellKind::BooleanBlindness,
-            format!("{bools} boolean parameters — call sites are unreadable; consider an Enum or splitting the function"),
+            format!(
+                "{bools} boolean parameters — call sites are unreadable; consider {}, or split the function",
+                ctx.wording.options
+            ),
             ctx.path,
             m.start_line,
             &m.name,
-            Severity::Warning,
-            bools as u32,
-            cfg.max_bool_params as u32,
-        ));
+            Severity::Warning, Measure::new(bools, cfg.max_bool_params)));
     }
 }
 
-/// Bare tuple returns (`return a, b, c`) or `tuple[...]` return annotations
-/// wider than `max_tuple_return` — position-based grouped data.
 fn tuple_packing(
     ctx: &SmellContext<'_>,
     m: &FunctionUnit,
@@ -168,25 +137,25 @@ fn tuple_packing(
 ) {
     let annotated = ctx
         .type_hints
-        .return_types
-        .get(&m.name)
+        .return_type(m)
         .filter(|ty| matches!(base_type(ty), "tuple" | "Tuple"))
         .map(|ty| tuple_arity(ty))
         .unwrap_or(0);
     let arity = m.max_tuple_return.max(annotated);
-    if arity > cfg.max_tuple_return {
+    let vector_like =
+        cfg.tuple_allow_homogeneous && m.homogeneous_tuple_return && arity <= MAX_HOMOGENEOUS_TUPLE;
+    if arity > cfg.max_tuple_return && !vector_like {
         out.push(make(
             SmellKind::TuplePacking,
             format!(
                 "returns a {arity}-element tuple — positional grouped data; consider {}",
-                grouped_value_target(ctx.language)
+                ctx.wording.grouped_value
             ),
             ctx.path,
             m.start_line,
             &m.name,
             Severity::Info,
-            arity as u32,
-            cfg.max_tuple_return as u32,
+            Measure::new(arity, cfg.max_tuple_return),
         ));
     }
 }
@@ -196,18 +165,22 @@ fn reportable_return<'a>(
     ty: &'a str,
     strictness: Strictness,
 ) -> Option<(&'a str, LooseTypeKind)> {
-    if matches!(base_type(ty), "tuple" | "Tuple") {
+    if matches!(base_type(ty), "tuple" | "Tuple") || ctx.type_vocabulary.guarded_param(ty).is_some()
+    {
         return None;
     }
     reportable_loose(ctx, ty, strictness).map(|kind| (ty, kind))
 }
 
-fn reportable_loose(
+pub(super) fn reportable_loose(
     ctx: &SmellContext<'_>,
     annotation: &str,
     strictness: Strictness,
 ) -> Option<LooseTypeKind> {
-    let kind = ctx.type_vocabulary.loose_kind(annotation)?;
+    reportable(ctx.type_vocabulary.loose_kind(annotation)?, strictness)
+}
+
+fn reportable(kind: LooseTypeKind, strictness: Strictness) -> Option<LooseTypeKind> {
     match (strictness, kind) {
         (Strictness::Low, LooseTypeKind::EscapeHatch)
         | (Strictness::Medium, LooseTypeKind::EscapeHatch)
@@ -229,15 +202,12 @@ fn type_hiding_aliases(ctx: &SmellContext<'_>, out: &mut Vec<SmellFinding>) {
                 "type alias {} = {} hides a loose type-safety contract — replace it with {} instead of a shallow alias",
                 alias.name,
                 alias.target,
-                structure_target(ctx.language)
+                ctx.wording.structure
             ),
             ctx.path,
             alias.line,
             &alias.name,
-            Severity::Warning,
-            1,
-            0,
-        ));
+            Severity::Warning, Measure::new(1, 0)));
     }
 }
 
@@ -250,34 +220,5 @@ fn tuple_arity(annotation: &str) -> usize {
     if body.is_empty() {
         return 0;
     }
-    let mut depth = BracketDepth::default();
-    let mut count = 1usize;
-    for c in body.chars() {
-        match c {
-            '[' | '(' => depth.open(),
-            ']' | ')' => depth.close(),
-            ',' if depth.is_top_level() => count += 1,
-            _ => {}
-        }
-    }
-    count
-}
-
-#[derive(Default)]
-struct BracketDepth {
-    value: usize,
-}
-
-impl BracketDepth {
-    fn open(&mut self) {
-        self.value += 1;
-    }
-
-    fn close(&mut self) {
-        self.value = self.value.saturating_sub(1);
-    }
-
-    fn is_top_level(&self) -> bool {
-        self.value == 0
-    }
+    split_top_level(body, ',').len()
 }

@@ -1,6 +1,7 @@
 use super::events::{Event, OutcomeKey, Stamp, Totals};
-use super::fingerprint::{Aged, AgedEntry, Detector, Label, Namespace, ResolvedHistory};
+use super::fingerprint::{Aged, AgedEntry, Detector, Label, Pillar, ResolvedHistory};
 use super::store::*;
+use super::verdict::TriageVerdict;
 use std::collections::BTreeMap;
 use std::fs;
 
@@ -18,8 +19,8 @@ fn totals_and_events_roundtrip() {
         session: "s".into(),
         branch: "main".into(),
         stamp: Stamp::default(),
-        pillar: "smells".into(),
-        action: "fixed".into(),
+        detector: "smells".into(),
+        verdict: TriageVerdict::Debt,
         count: 1,
         detail: Some("renamed god module".into()),
     };
@@ -29,14 +30,14 @@ fn totals_and_events_roundtrip() {
     append_events(&root, &[event]).unwrap();
 
     assert_eq!(
-        load_totals(&root).outcomes[&OutcomeKey::new("fixed", "smells")],
+        load_totals(&root).outcomes[&OutcomeKey::new(TriageVerdict::Debt, "smells")],
         1
     );
     let log = fs::read_to_string(root.join(".sensez/local-metrics/events.jsonl")).unwrap();
     assert_eq!(log.lines().count(), 2, "appends accumulate");
 
     let prints: Aged = BTreeMap::from([(
-        Namespace::DeadCode,
+        Pillar::DeadCode,
         BTreeMap::from([(
             "7".to_string(),
             AgedEntry {
@@ -63,7 +64,7 @@ fn fingerprints_are_isolated_per_branch() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path().to_path_buf();
     let prints: Aged = BTreeMap::from([(
-        Namespace::DeadCode,
+        Pillar::DeadCode,
         BTreeMap::from([(
             "abc".to_string(),
             AgedEntry {

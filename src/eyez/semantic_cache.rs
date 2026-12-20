@@ -1,7 +1,4 @@
 //! Persistent vector cache for semantic-duplication comment bundles.
-//!
-//! This cache is separate from raw doc search because semantic duplication
-//! indexes per-symbol bundles, not individual comments/docstrings.
 
 use super::cache;
 use super::embed::{Embedder, MODEL_ID};
@@ -13,10 +10,9 @@ use std::path::Path;
 const CACHE_REL: &str = ".sensez/semantic-dup-cache.bin";
 const SCHEMA_VERSION: u32 = 1;
 
-#[derive(Clone)]
-pub(crate) struct BundleInput {
+pub(crate) struct BundleInput<'a> {
     pub key: u64,
-    pub text: String,
+    pub text: &'a str,
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -60,7 +56,7 @@ pub(crate) fn vectors(root: &Path, inputs: &[BundleInput]) -> Result<Vec<Vec<f32
         let mut texts = Vec::with_capacity(missing.len());
         for input in missing {
             keys.push(input.key);
-            texts.push(input.text.clone());
+            texts.push(input.text.to_owned());
         }
         let embedded = embedder.embed(&texts);
         if embedded.len() != keys.len() {
@@ -132,24 +128,5 @@ impl SemanticCache {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn stale_model_or_schema_drops_vectors() {
-        let mut cache = SemanticCache {
-            schema_version: 0,
-            model_id: "old-model".to_string(),
-            vectors: vec![CachedVector {
-                key: 1,
-                vector: vec![1.0],
-            }],
-        };
-
-        cache.reset_if_stale();
-
-        assert_eq!(cache.schema_version, SCHEMA_VERSION);
-        assert_eq!(cache.model_id, MODEL_ID);
-        assert!(cache.vectors.is_empty());
-    }
-}
+#[path = "semantic_cache_tests.rs"]
+mod tests;

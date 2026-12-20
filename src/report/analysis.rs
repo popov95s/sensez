@@ -23,6 +23,22 @@ impl AnalysisReport {
             .chain(self.smells.iter().map(|finding| finding.action))
     }
 
+    /// Recount the per-pillar and per-smell-kind totals from the findings held now.
+    pub fn refresh_totals(&mut self) {
+        self.meta.cycles_total = self.cycles.len();
+        self.meta.dead_code_total = self.dead_code.len();
+        self.meta.boundaries_total = self.boundaries.len();
+        self.meta.duplication_total = self.duplication.len();
+        self.meta.smells_total = self.smells.len();
+        let mut smell_totals = std::collections::BTreeMap::new();
+        for smell in &self.smells {
+            *smell_totals
+                .entry(smell.kind.as_str().to_string())
+                .or_default() += 1;
+        }
+        self.meta.smell_totals = smell_totals;
+    }
+
     pub fn finding_count(&self) -> usize {
         self.actions().count()
     }
@@ -33,19 +49,7 @@ impl AnalysisReport {
             .count()
     }
 
-    /// Hash over the *content* the gate would nag the agent about
-    /// (file + line + kind per finding), not over file mtimes. Two
-    /// invocations with the same complaint set get the same hash; an
-    /// edit that doesn't touch any of the reported files/lines leaves
-    /// the hash alone. Used by the `noze_gate` end-of-turn hook to
-    /// avoid re-blocking the same unchanged work when an MCP host
-    /// (e.g. anything besides Claude Code's CLI) does not set the
-    /// `stop_hook_active` flag.
-    ///
-    /// Pillar tags prefix each section so a dead-code and a smell on
-    /// the same file+line don't collide. Line numbers in a file are
-    /// not perturbed by edits to other files, so they're stable across
-    /// turns; mtimes would not be.
+    /// Hash over the *content* the gate would nag the agent about.
     pub fn finding_signature(&self) -> u64 {
         use std::hash::{Hash, Hasher};
         let mut h = rustc_hash::FxHasher::default();
@@ -86,37 +90,37 @@ impl AnalysisReport {
         h.finish()
     }
 
-    /// One-line per finding up to `max`, joined by `"; "`. The shape is
-    /// `pillar/<kind> <symbol-or-module> <file>:<line>` and is what the
-    /// `noze_gate` end-of-turn hook relays to the agent. The order is
-    /// dead-code → cycles → boundaries → duplication → smells; findings
-    /// are not pre-sorted by impact, so the caller is expected to either
-    /// cap the report (via `noze::limit`) first or pass a `max` that
-    /// matches the pillar order they want.
+    /// One line per finding up to `max`, most urgent action first, joined by `"; "`.
     pub fn top_n_summary(&self, max: usize) -> String {
         let mut items = Vec::new();
         items.extend(self.dead_code.iter().map(|f| {
-            format!(
-                "dead_code/{} {}::{} {}:{}",
-                f.kind,
-                f.module,
-                f.symbol,
-                f.file.display(),
-                f.line
+            (
+                f.action,
+                format!(
+                    "dead_code/{} {}::{} {}:{}",
+                    f.kind,
+                    f.module,
+                    f.symbol,
+                    f.file.display(),
+                    f.line
+                ),
             )
         }));
         items.extend(
             self.cycles
                 .iter()
-                .map(|f| format!("cycle {}", f.modules.join(" -> "))),
+                .map(|f| (f.action, format!("cycle {}", f.modules.join(" -> ")))),
         );
         items.extend(self.boundaries.iter().map(|f| {
-            format!(
-                "boundary {} -> {} {}:{}",
-                f.from_module,
-                f.to_module,
-                f.file.display(),
-                f.line
+            (
+                f.action,
+                format!(
+                    "boundary {} -> {} {}:{}",
+                    f.from_module,
+                    f.to_module,
+                    f.file.display(),
+                    f.line
+                ),
             )
         }));
         items.extend(self.duplication.iter().map(|f| {
@@ -126,51 +130,33 @@ impl AnalysisReport {
                 .map(|o| format!("{}:{}", o.file.display(), o.start_row))
                 .collect::<Vec<_>>()
                 .join(", ");
-            format!("duplication {} token(s) at {locations}", f.token_length)
-        }));
-        items.extend(self.smells.iter().map(|f| {
-            format!(
-                "smell/{} {} {}:{}",
-                f.kind,
-                f.symbol,
-                f.file.display(),
-                f.line
+            (
+                f.action,
+                format!("duplication {} token(s) at {locations}", f.token_length),
             )
         }));
-        items.truncate(max);
-        items.join("; ")
+        items.extend(self.smells.iter().map(|f| {
+            (
+                f.action,
+                format!(
+                    "smell/{} {} {}:{}",
+                    f.kind,
+                    f.symbol,
+                    f.file.display(),
+                    f.line
+                ),
+            )
+        }));
+        items.sort_by_key(|(action, _)| *action);
+        items
+            .into_iter()
+            .take(max)
+            .map(|(_, line)| line)
+            .collect::<Vec<_>>()
+            .join("; ")
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn aggregates_actions_across_findings() {
-        let report = AnalysisReport {
-            duplication: vec![
-                CloneClass {
-                    action: ActionLevel::Warning,
-                    token_length: 10,
-                    occurrences: Vec::new(),
-                    hint: None,
-                },
-                CloneClass {
-                    action: ActionLevel::MustFix,
-                    token_length: 20,
-                    occurrences: Vec::new(),
-                    hint: None,
-                },
-            ],
-            ..AnalysisReport::default()
-        };
-
-        assert_eq!(report.finding_count(), 2);
-        assert_eq!(report.count_at_action(ActionLevel::MustFix), 1);
-        assert_eq!(
-            report.actions().collect::<Vec<_>>(),
-            vec![ActionLevel::Warning, ActionLevel::MustFix]
-        );
-    }
-}
+#[path = "analysis_tests.rs"]
+mod tests;

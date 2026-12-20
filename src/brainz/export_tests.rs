@@ -1,5 +1,6 @@
 use super::*;
 use crate::brainz::events::{Event, Stamp};
+use crate::brainz::verdict::TriageVerdict;
 
 fn outcome(ts: u64, branch: &str) -> Event {
     Event::Outcome {
@@ -10,8 +11,8 @@ fn outcome(ts: u64, branch: &str) -> Event {
             worktree: "checkout".into(),
             head: "abc".into(),
         },
-        pillar: "smells".into(),
-        action: "debt".into(),
+        detector: "smells".into(),
+        verdict: TriageVerdict::Debt,
         count: 1,
         detail: None,
     }

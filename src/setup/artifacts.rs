@@ -31,27 +31,37 @@ const CONFIG_TEMPLATE: &str = r#"# sensez — the structural maintainability lay
 enabled = true
 
 [duplication]
-# threshold = 50     # minimum matched token-run length to report a clone
-# max_gap = 10       # Type-3 gapped-clone stitching (0 = off)
-# near_miss = false  # consistent-rename clone detection (opt-in)
+# threshold = 50     # minimum matched token-run length to report a clone (0 = off)
+# max_gap = 25       # Type-3 gapped-clone stitching (0 = off)
+# near_miss = false  # true also compares renamed copies shorter than twice the threshold
 # class_name_duplicates = false  # same-name class duplication. Can be noisy for teams that follow same patterns for business logic services, stores, etc.(opt-in)
 # class_property_overlap_min = 4  # same-name/same-type class fields (0 = off)
+# include_tests = false      # true also compares test files (profile test globs, tests/, test/)
+# include_generated = false  # true also compares generated files (_generated/, *.gen.*, @generated headers)
+# exclude = ["**/fixtures/**"]  # extra clone-only excludes (files stay in the graph)
 #
 # [duplication.semantic]  # opt-in, requires the `eyez` feature
 # enabled = false
-# min_shape_score = 82       # structural candidate gate, as a 0-100 score
-# comment_boost_score = 85   # doc/comment embedding score needed to promote
-# comment_required = true    # default: semantic findings need comments/docstrings
+# min_shape_score = 30       # token 4-gram overlap (0-100) separating edited copies from rewrites
+# comment_boost_score = 85   # doc similarity (50-100) that confirms an edited copy
+# comment_required = false   # true compares documented functions only
 
 [dead_code]
 # unused_imports = false
 # unused_methods = false
-# unused_properties = true
+# unused_properties = false
 # unused_variables = false
-# entrypoints = []       # user-added decorator names; profile defaults are language-scoped
-# entrypoint_names = []  # user-added dynamic function/class names
+# registration_decorators = []  # user-added decorator names (JS/TS: `export const x = name(...)` callees); `prefix*` allowed
+# entrypoint_names = []  # user-added dynamic function/class/method names; `prefix*` allowed
 # entrypoint_bases = []  # user-added dynamic base classes
-# entry_points = []      # user-added file globs reached outside the import graph
+# entry_globs = []      # user-added file globs reached outside the import graph (roots)
+# test_sources = []      # user-added test-runner file globs (test roots)
+# test_support = []      # user-added test-helper globs: test importers count as users
+# orphan_modules = true  # report modules no root reaches (Medium, "unreachable_module")
+# unimported_dir_share = 50  # % of a directory's modules nothing imports that marks it runtime-loaded (0 = off)
+
+[cycles]
+# include_type_only = true  # false hides cycles closed only by type imports; recommended for TypeScript, where they vanish at build time
 
 [action]
 # Agent/gate policy for each pillar. Values: "info", "advisory", "warning", "must_fix".
@@ -62,22 +72,34 @@ enabled = true
 
 [smells]
 # enabled = true
-# Per-rule thresholds; 0 disables a rule. The main knobs:
-# max_cyclomatic, max_cognitive, max_function_lines, max_nesting,
-# max_params, max_returns, max_class_methods, max_chain_depth
-# param_attr_mutation = false  # also flag mutation through a param's attribute
-#                              # (msg.kwargs[k] = v); stricter, opt-in
-
-# Preferred per-smell shape: one table owns detection knobs + agent action.
-# Setting a threshold/knob implicitly enables that smell; use enabled = false
-# for explicit suppression.
+# include_tests = false  # true also runs smells on test files (profile test globs, tests/, test/)
+#
+# One [smells.rules.<name>] table per smell holds its detection knobs and its
+# agent action. Setting any knob, including `action`, enables the rule, and
+# `enabled = false` turns it off.
+# [smells.rules.long_function]
+# max_lines = 50
+# action = "warning"
+#
+# [smells.rules.high_complexity]
+# max_cyclomatic = 10
+#
 # [smells.rules.split_variable]
-# min_assigns = 3
+# min_assigns = 2
 # action = "info"
 #
-# [smells.rules.long_function]
-# max_lines = 80
-# action = "warning"
+# [smells.rules.mutated_parameter]
+# include_attributes = false  # also flag mutation through a param's attribute
+#                             # (msg.kwargs[k] = v); stricter, opt-in
+#
+# [smells.rules.too_many_returns]
+# count_guard_clauses = false  # also count top-level guard-clause returns
+#
+# [smells.rules.magic_numbers]
+# ignore = []                   # numeric literals never reported
+# ignore_array_indexes = true   # skip literal array indexes such as x[3]
+# ignore_default_values = true  # skip literals in parameter default values
+# allow_http_status = true      # skip 100-599 compared or assigned to a status field
 
 # Architectural contracts ("core must never import api"):
 # [[boundaries.forbidden]]
@@ -90,6 +112,7 @@ enabled = true
 # finding label (as shown in brainz_report / a scan).
 # [accept]
 # dead_code = ["legacy.compat::shim"]          # a specific accepted symbol
+# duplication = ["legacy-fork/"]               # drop this location from every clone group; "a.ts + b.ts" hides one whole group
 # "smells/god_module" = ["app.registry"]       # a specific accepted detector hit
 "#;
 
@@ -99,7 +122,21 @@ pub struct WriteConfigOptions {
     pub semantic_duplication: bool,
 }
 
-pub fn write_config(root: &Path, options: WriteConfigOptions) -> Result<String> {
+/// Whether `init` wrote a fresh config or kept the one already there.
+pub enum ConfigWrite {
+    Created(String),
+    Kept(String),
+}
+
+impl ConfigWrite {
+    pub fn message(&self) -> &str {
+        match self {
+            ConfigWrite::Created(message) | ConfigWrite::Kept(message) => message,
+        }
+    }
+}
+
+pub fn write_config(root: &Path, options: WriteConfigOptions) -> Result<ConfigWrite> {
     let mut body = CONFIG_TEMPLATE.to_string();
     if !options.self_improvement {
         body = body.replace("\nenabled = true\n", "\nenabled = false\n");
@@ -108,16 +145,18 @@ pub fn write_config(root: &Path, options: WriteConfigOptions) -> Result<String> 
         body.push_str(
             "\n[duplication.semantic]\n\
              enabled = true\n\
-             # min_shape_score = 82\n\
+             # min_shape_score = 30\n\
              # comment_boost_score = 85\n\
-             # comment_required = true\n",
+             # comment_required = false\n",
         );
     }
     if options.into_pyproject {
         let path = root.join("pyproject.toml");
         let existing = read_existing(&path)?;
         if existing.contains("[tool.sensez") {
-            return Ok("pyproject.toml already has [tool.sensez] — left as is".into());
+            return Ok(ConfigWrite::Kept(
+                "pyproject.toml already has [tool.sensez] — left as is".into(),
+            ));
         }
         if !existing.trim().is_empty() {
             existing.parse::<toml::Value>().with_context(|| {
@@ -142,14 +181,20 @@ pub fn write_config(root: &Path, options: WriteConfigOptions) -> Result<String> 
             .collect();
         std::fs::write(&path, format!("{existing}\n{section}"))
             .with_context(|| format!("appending {}", path.display()))?;
-        Ok("added [tool.sensez] sections to pyproject.toml".into())
+        Ok(ConfigWrite::Created(
+            "added [tool.sensez] sections to pyproject.toml".into(),
+        ))
     } else {
         let path = root.join("sensez.toml");
         if path.exists() {
-            return Ok("sensez.toml already exists — left as is".into());
+            return Ok(ConfigWrite::Kept(
+                "sensez.toml already exists — left as is".into(),
+            ));
         }
         std::fs::write(&path, body).with_context(|| format!("writing {}", path.display()))?;
-        Ok("wrote sensez.toml with commented defaults".into())
+        Ok(ConfigWrite::Created(
+            "wrote sensez.toml with commented defaults".into(),
+        ))
     }
 }
 

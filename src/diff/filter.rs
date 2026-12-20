@@ -1,6 +1,3 @@
-//! Per-pillar touch-filter: keep only findings the change is responsible for,
-//! attaching provenance an agent can act on.
-
 use super::ChangedLines;
 use crate::report::{
     AnalysisReport, BoundaryViolation, CloneClass, CycleFinding, DeadCodeFinding, SmellFinding,
@@ -8,8 +5,7 @@ use crate::report::{
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-/// Filter `report` in place to diff-relevant findings. `module_files` maps a
-/// module name to its file (cycles/boundaries reference modules, not paths).
+/// Filter `report` in place to diff-relevant findings.
 pub fn apply(
     report: &mut AnalysisReport,
     changed: &ChangedLines,
@@ -24,10 +20,13 @@ pub fn apply(
 
     report
         .dead_code
-        .retain(|finding| dead_symbol_def_touches_diff(finding, changed));
-    for finding in &mut report.dead_code {
-        finding.reason = "added_unreferenced".to_string();
-    }
+        .retain_mut(|finding| match dead_code_provenance(finding, changed) {
+            Some(reason) => {
+                finding.reason = reason.to_string();
+                true
+            }
+            None => false,
+        });
 
     report
         .boundaries
@@ -45,28 +44,8 @@ pub fn apply(
     }
 
     report.meta.mode = crate::report::ReportMode::Diff;
-    refresh_totals(report);
-    // Re-scope the glossary to the categories that survived diff filtering.
+    report.refresh_totals();
     report.meta.glossary = crate::noze::glossary::for_report(report);
-}
-
-fn refresh_totals(report: &mut AnalysisReport) {
-    report.meta.cycles_total = report.cycles.len();
-    report.meta.dead_code_total = report.dead_code.len();
-    report.meta.boundaries_total = report.boundaries.len();
-    report.meta.duplication_total = report.duplication.len();
-    report.meta.smells_total = report.smells.len();
-    report.meta.smell_totals = smell_totals(&report.smells);
-}
-
-fn smell_totals(
-    smells: &[crate::report::SmellFinding],
-) -> std::collections::BTreeMap<String, usize> {
-    let mut totals = std::collections::BTreeMap::new();
-    for smell in smells {
-        *totals.entry(smell.kind.as_str().to_string()).or_default() += 1;
-    }
-    totals
 }
 
 fn clone_occurrence_touches_diff(class: &CloneClass, changed: &ChangedLines) -> bool {
@@ -83,8 +62,15 @@ fn merged_dup_hint(class: &CloneClass, changed: &ChangedLines) -> String {
     }
 }
 
-fn dead_symbol_def_touches_diff(finding: &DeadCodeFinding, changed: &ChangedLines) -> bool {
-    finding.line > 0 && changed.touches(&finding.file, finding.line, finding.line)
+/// Why the change is responsible for a dead symbol: its definition changed, or a removed line referred to it.
+fn dead_code_provenance(finding: &DeadCodeFinding, changed: &ChangedLines) -> Option<&'static str> {
+    if finding.line > 0 && changed.touches(&finding.file, finding.line, finding.line) {
+        Some("added_unreferenced")
+    } else if changed.removed_mentions(&finding.symbol) {
+        Some("reference_removed")
+    } else {
+        None
+    }
 }
 
 fn boundary_import_touches_diff(
@@ -110,16 +96,13 @@ fn cycle_module_touches_diff(
 }
 
 fn smell_body_touches_diff(finding: &SmellFinding, changed: &ChangedLines) -> bool {
-    finding.line > 0
-        && changed.touches(
-            &finding.file,
-            finding.line,
-            finding.end_line.max(finding.line),
-        )
+    finding
+        .spans()
+        .into_iter()
+        .any(|(start, end)| start > 0 && changed.touches(&finding.file, start, end))
 }
 
-/// n-way-aware guidance: if any copy predates the change, point at it to reuse;
-/// otherwise the change itself introduced multiple copies.
+/// Guidance pointing at a pre-existing copy to reuse, else at the change itself.
 fn dup_hint(class: &CloneClass, changed: &ChangedLines) -> String {
     let outside: Vec<_> = class
         .occurrences

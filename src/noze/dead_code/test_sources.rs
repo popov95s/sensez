@@ -1,15 +1,21 @@
 use super::*;
+use crate::config::model::DeadCode;
+use crate::spine::ir::FileId;
 use crate::spine::parser::parse_file;
 use std::fs;
 use std::path::Path;
 
 fn cfg() -> DeadCode {
     DeadCode {
-        entrypoints: vec![],
+        registration_decorators: vec![],
         entrypoint_names: vec![],
         entrypoint_bases: vec![],
-        entry_points: vec![],
+        entry_globs: vec![],
+        test_sources: vec![],
+        test_support: vec![],
         entry_modules: vec![],
+        orphan_modules: true,
+        unimported_dir_share: 50,
         unused_imports: false,
         unused_methods: false,
         unused_properties: false,
@@ -21,7 +27,7 @@ fn dead_symbols(dir: &Path, names: &[&str]) -> Vec<(String, String)> {
     let files: Vec<_> = names
         .iter()
         .enumerate()
-        .map(|(i, n)| parse_file(&dir.join(n), i as u32).unwrap())
+        .map(|(i, n)| parse_file(&dir.join(n), FileId::from_index(i)).unwrap())
         .collect();
     let cg = crate::spine::graph::build(&files, &[]);
     detect(&cg, &files, &cfg())
@@ -108,8 +114,8 @@ fn test_sources_do_not_emit_dead_code_findings() {
     .unwrap();
 
     let files = vec![
-        parse_file(&dir.join("prod.py"), 0).unwrap(),
-        parse_file(&dir.join("tests/test_helpers.py"), 1).unwrap(),
+        parse_file(&dir.join("prod.py"), FileId::from_index(0)).unwrap(),
+        parse_file(&dir.join("tests/test_helpers.py"), FileId::from_index(1)).unwrap(),
     ];
     let cg = crate::spine::graph::build(&files, &[]);
     let mut config = cfg();
@@ -146,12 +152,12 @@ fn entry_point_files_do_not_emit_dead_code_findings() {
     .unwrap();
 
     let files = vec![
-        parse_file(&dir.join("public_api.py"), 0).unwrap(),
-        parse_file(&dir.join("internal.py"), 1).unwrap(),
+        parse_file(&dir.join("public_api.py"), FileId::from_index(0)).unwrap(),
+        parse_file(&dir.join("internal.py"), FileId::from_index(1)).unwrap(),
     ];
     let cg = crate::spine::graph::build(&files, &[]);
     let mut config = cfg();
-    config.entry_points = vec!["**/public_api.py".to_string()];
+    config.entry_globs = vec!["**/public_api.py".to_string()];
     config.unused_imports = true;
     config.unused_methods = true;
     config.unused_properties = true;

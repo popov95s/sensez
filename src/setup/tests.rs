@@ -4,7 +4,7 @@ use super::*;
 use std::fs;
 use std::path::PathBuf;
 
-fn temp_root() -> (tempfile::TempDir, PathBuf) {
+pub(super) fn temp_root() -> (tempfile::TempDir, PathBuf) {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path().canonicalize().unwrap();
     fs::create_dir(root.join(".git")).unwrap();
@@ -41,7 +41,10 @@ fn flag_driven_init_writes_all_artifacts() {
         stop.contains("mcp_tool"),
         "gate runs via the warm MCP server"
     );
-    assert!(stop.contains("stop_hook_active"), "soft-block escape wired");
+    assert!(
+        stop.contains("${stop_hook_active}"),
+        "the stop chain flag is forwarded so the gate can stop a loop"
+    );
     assert!(
         stop.contains("transcript_path"),
         "main transcript is forwarded"
@@ -58,7 +61,6 @@ fn flag_driven_init_writes_all_artifacts() {
     assert!(root.join(".sensez").is_dir(), ".sensez dir created");
     assert!(root.join(".sensez/.gitignore").exists());
 
-    // Idempotent: a second run must not duplicate the hook entry.
     run(InitOptions {
         path: Some(root.clone()),
         agent: Some("claude-code".into()),
@@ -176,86 +178,21 @@ fn codex_init_is_idempotent_and_preserves_existing_mcp_table() {
 }
 
 #[test]
-fn all_mcp_config_writers_are_idempotent() {
-    for agent in agents::AGENTS
-        .iter()
-        .filter(|agent| agent.mcp_relpath.is_some())
-    {
-        let (_tmp, root) = temp_root();
-        let path = root.join(agent.mcp_relpath.unwrap());
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).unwrap();
-        }
-        match path.extension().and_then(|ext| ext.to_str()) {
-            Some("toml") => fs::write(
-                &path,
-                "[mcp_servers.other]\ncommand = \"/bin/other\"\nargs = []\n",
-            )
-            .unwrap(),
-            Some("jsonc") => fs::write(
-                &path,
-                r#"{"$schema":"https://opencode.ai/config.json","mcp":{"other":{"type":"local","command":["/bin/other"],"enabled":true}}}"#,
-            )
-            .unwrap(),
-            _ => fs::write(
-                &path,
-                r#"{"mcpServers":{"other":{"command":"/bin/other","args":[]}}}"#,
-            )
-            .unwrap(),
-        }
+fn init_with_existing_config_does_not_claim_defaults() {
+    let (_tmp, root) = temp_root();
+    fs::write(root.join("sensez.toml"), "[duplication]\nthreshold = 80\n").unwrap();
+    let options = || artifacts::WriteConfigOptions {
+        self_improvement: true,
+        into_pyproject: false,
+        semantic_duplication: false,
+    };
 
-        artifacts::write_mcp_config(&root, agent.id, "/bin/sensez").unwrap();
-        artifacts::write_mcp_config(&root, agent.id, "/bin/sensez").unwrap();
+    let kept = artifacts::write_config(&root, options()).unwrap();
 
-        let text = fs::read_to_string(&path).unwrap();
-        match path.extension().and_then(|ext| ext.to_str()) {
-            Some("toml") => {
-                let config: toml::Value = toml::from_str(&text).unwrap();
-                let servers = config["mcp_servers"].as_table().unwrap();
-                assert!(
-                    servers.contains_key("sensez"),
-                    "missing sensez for {}",
-                    agent.id
-                );
-                assert!(
-                    servers.contains_key("other"),
-                    "dropped other for {}",
-                    agent.id
-                );
-                assert_eq!(text.matches("[mcp_servers.sensez]").count(), 1);
-            }
-            Some("jsonc") => {
-                let config: serde_json::Value = serde_json::from_str(&text).unwrap();
-                let servers = config["mcp"].as_object().unwrap();
-                assert!(
-                    servers.contains_key("sensez"),
-                    "missing sensez for {}",
-                    agent.id
-                );
-                assert!(
-                    servers.contains_key("other"),
-                    "dropped other for {}",
-                    agent.id
-                );
-                assert_eq!(servers.len(), 2, "duplicate server for {}", agent.id);
-            }
-            _ => {
-                let config: serde_json::Value = serde_json::from_str(&text).unwrap();
-                let servers = config["mcpServers"].as_object().unwrap();
-                assert!(
-                    servers.contains_key("sensez"),
-                    "missing sensez for {}",
-                    agent.id
-                );
-                assert!(
-                    servers.contains_key("other"),
-                    "dropped other for {}",
-                    agent.id
-                );
-                assert_eq!(servers.len(), 2, "duplicate server for {}", agent.id);
-            }
-        }
-    }
+    assert!(matches!(kept, artifacts::ConfigWrite::Kept(_)));
+    fs::remove_file(root.join("sensez.toml")).unwrap();
+    let created = artifacts::write_config(&root, options()).unwrap();
+    assert!(matches!(created, artifacts::ConfigWrite::Created(_)));
 }
 
 #[test]
@@ -292,12 +229,11 @@ fn pyproject_mode_appends_tool_sensez() {
         },
     )
     .unwrap();
-    assert!(msg.contains("pyproject"));
+    assert!(msg.message().contains("pyproject"));
 
     let text = fs::read_to_string(root.join("pyproject.toml")).unwrap();
     assert!(text.contains("[tool.sensez.self_improvement]"));
     assert!(text.contains("[tool.sensez.duplication]"));
-    // Round-trip: the config layer must actually parse what init wrote.
     let cfg = crate::config::model::Config::load(&root).unwrap();
     assert!(cfg.self_improvement.enabled);
 }

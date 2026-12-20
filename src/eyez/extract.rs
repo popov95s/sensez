@@ -1,6 +1,4 @@
-//! Crawl + parse a project and collect its documentation elements. Reuses the
-//! same discovery/parse path as the scan pipeline; the docs come from the walk's
-//! `Walked.docs` (populated only under this feature).
+//! Crawl and parse a project and collect its documentation elements.
 
 use crate::config::model::Config;
 use crate::eyez::DocKind;
@@ -23,7 +21,10 @@ pub struct Doc {
 
 /// Discover, parse, and flatten every file's docs under `root`.
 pub fn collect(root: &Path) -> Result<Vec<Doc>> {
-    let config = Config::load(root).context("loading sensez.toml")?;
+    let (config, warnings) = Config::load_with_warnings(root).context("loading sensez.toml")?;
+    for warning in warnings {
+        eprintln!("[sensez] config: {warning}");
+    }
     let files = crawler::discover(root, &config.exclude, &|p| {
         crate::profiles::registry::should_parse_path(p)
     })

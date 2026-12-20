@@ -9,27 +9,31 @@
     "reported_by_detector": {
       "cycles": 2,
       "dead_code/import": 1,
-      "duplication": 16,
+      "duplication": 27,
       "smells/data_clump": 3,
       "smells/divergent_change": 7,
-      "smells/feature_envy": 7,
-      "smells/god_module": 1,
-      "smells/heavy_nested_function": 3,
+      "smells/feature_envy": 5,
+      "smells/fixture_echo_assertion": 7,
+      "smells/heavy_nested_function": 13,
       "smells/large_class": 2,
-      "smells/loose_typing": 79,
-      "smells/magic_string_default": 59,
+      "smells/literal_membership": 4,
+      "smells/loose_typing": 82,
+      "smells/magic_string_default": 4,
       "smells/message_chain": 1,
-      "smells/mutated_parameter": 3,
+      "smells/mutated_parameter": 2,
       "smells/narrating_code": 3,
-      "smells/nested_loop": 27,
+      "smells/nested_loop": 26,
       "smells/nested_ternary": 8,
-      "smells/repeated_iteration": 3,
+      "smells/repeated_iteration": 1,
       "smells/shotgun_surgery_hazard": 3,
+      "smells/sibling_helper_redefinition": 94,
+      "smells/swallowed_error_sentinel": 1,
+      "smells/type_escape_cast": 294,
       "smells/unnecessary_nested_if": 13
     },
     "resolved_by_detector": {},
-    "scan_files_total": 365,
-    "scan_loc_total": 71956,
+    "scan_files_total": 368,
+    "scan_loc_total": 72099,
     "scans": 1,
     "scans_by_origin": {
       "tool": 1
@@ -38,11 +42,12 @@
     "searches_zero_hit": 0
   },
   "calibration": [],
+  "config_issues": [],
   "config_pressure": {
     "changes": 0,
     "scope": {
       "boundary_rules": 0,
-      "duplication_exclude_globs": 8,
+      "duplication_exclude_globs": 3,
       "duplication_threshold": 50,
       "exclude_globs": 13
     }
@@ -72,7 +77,7 @@
     "zero_hit_rate": 0.0
   },
   "self_health": {
-    "mean_files": 365.0,
+    "mean_files": 368.0,
     "scans": 1
   },
   "stale_findings": [],

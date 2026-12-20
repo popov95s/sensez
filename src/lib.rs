@@ -10,7 +10,7 @@ mod diff;
 mod dotdir;
 #[cfg(feature = "eyez")]
 mod eyez;
-pub mod fingerprints;
+mod fingerprints;
 mod globs;
 #[cfg(feature = "lsp")]
 mod lsp;
@@ -29,7 +29,12 @@ mod spine;
 mod test_support;
 
 pub use cli::run as run_cli;
-pub(crate) use pipeline::analyze_path_in_service;
 pub use pipeline::{analyze_path, scan};
-pub use report::*;
+pub(crate) use pipeline::{analyze_path_in_service, isolate_service_scans, write_service_scan};
+pub use report::{
+    AbsorbedClone, ActionLevel, AnalysisReport, BoundaryViolation, CloneClass, CloneDetector,
+    CloneOccurrence, Confidence, CycleEdge, CycleFinding, DeadCodeFinding, GlossaryEntry, Pillar,
+    ReportMeta, ReportMode, ScanIssue, ScanStage, SemanticVerdict, Severity, SkipCounts,
+    SmellFinding, SmellKind,
+};
 pub use reporter::Format;
