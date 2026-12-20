@@ -26,7 +26,8 @@ false-positive verdict).
 
 A finding's **fingerprint** is its structural identity (symbols, modules, rules,
 participating files) — never line numbers or metric values — so moving code
-around never looks like a fix. Its **detector** is `pillar/<kind>`
+around never looks like a fix. A whole unused file is identified by its
+module alone, not by the symbols in it. Its **detector** is `pillar/<kind>`
 (e.g. `smells/god_module`, `dead_code/function`) or just the pillar for pillars
 without sub-kinds (`cycles`, `boundaries`, `duplication`).
 

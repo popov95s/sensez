@@ -62,6 +62,20 @@ pub fn fingerprints(report: &Value) -> Prints {
         .collect()
 }
 
+/// Moves baselines saved before whole modules were identified by name alone to their new keys.
+pub fn rekey_whole_modules(mut aged: Aged) -> Aged {
+    if let Some(entries) = aged.get_mut(&Pillar::DeadCode) {
+        *entries = std::mem::take(entries)
+            .into_iter()
+            .map(|(key, entry)| {
+                let renamed = entry.label.whole_module_hash().map(fingerprints::hex);
+                (renamed.unwrap_or(key), entry)
+            })
+            .collect();
+    }
+    aged
+}
+
 /// Retain items whose fingerprint satisfies the predicate.
 pub fn retain_by_fingerprint<T>(
     items: &mut Vec<T>,
@@ -158,13 +172,16 @@ fn dead_code_key(finding: &Value) -> FingerprintKey {
         field(finding, "symbol"),
         field(finding, "kind"),
     );
+    let label = Label::DeadCode {
+        module: module.to_string(),
+        symbol: symbol.to_string(),
+        symbol_kind: kind.to_string(),
+    };
     FingerprintKey {
-        hash: hash_parts(&[module, symbol, kind]),
-        label: Label::DeadCode {
-            module: module.to_string(),
-            symbol: symbol.to_string(),
-            symbol_kind: kind.to_string(),
-        },
+        hash: label
+            .whole_module_hash()
+            .unwrap_or_else(|| hash_parts(&[module, symbol, kind])),
+        label,
         namespace: Pillar::DeadCode,
         detector: Detector::DeadCode {
             symbol_kind: kind.to_string(),
