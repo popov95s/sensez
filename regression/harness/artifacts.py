@@ -6,7 +6,7 @@ from .models import RegressionRun, Target
 
 
 def dump_metrics_schema(path: Path, repo: Path) -> None:
-    metric_dir = repo / ".sensez" / "local-metrics"
+    metric_dir = repo / ".git" / "sensez" / "local-metrics"
     files = sorted(item.name for item in metric_dir.glob("*") if item.is_file())
     events = []
     event_log = metric_dir / "events.jsonl"
