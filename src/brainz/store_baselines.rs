@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 /// Cap on distinct branches kept (prune oldest by `updated`).
-const MAX_BRANCHES: usize = 12;
+const MAX_BRANCHES: usize = 64;
 
 /// One branch's fingerprints and resolved-history (for reintroduction detection).
 #[derive(Default, Clone, PartialEq, Serialize, Deserialize)]

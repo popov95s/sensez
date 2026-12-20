@@ -4,7 +4,7 @@ Sensez records how it is used and how often its findings lead to real fixes, so 
 can prove its worth and tune itself over time. **Everything is local-only.** It
 lives in each repo's git directory, `.git/sensez/local-metrics/`, so every
 worktree of the repo feeds one ledger and nothing is ever committed. There is no
-OpenTelemetry, no network, no export of any kind. Disable per repo with:
+OpenTelemetry, no network, nothing is uploaded. Disable per repo with:
 
 ```toml
 [self_improvement]
@@ -21,7 +21,7 @@ false-positive verdict).
 | --- | --- | --- |
 | `events.jsonl` | Append-only event log (one JSON object per line). The source of truth; everything else is derived. | Compacted on flush once it passes **4 MB**, keeping a **45-day** window. |
 | `totals.json` | Aggregates rebuilt by folding events. Most fields are all-time; `reported_by_detector` is the latest scan's current finding set. | Bounded — keys are a finite `pillar/<detector>` space. |
-| `baselines.json`, `baselines/` | Per-branch fingerprint baseline + resolved-history (for reintroduction detection): an index of branches by last update, and one file per branch, rewritten only when it changes. Replaces the single `last-scan.json` of earlier releases on the first write. | Capped at **12 branches** (LRU); resolved-history entries expire after **30 days**. |
+| `baselines.json`, `baselines/` | Per-branch fingerprint baseline + resolved-history (for reintroduction detection): an index of branches by last update, and one file per branch, rewritten only when it changes. Replaces the single `last-scan.json` of earlier releases on the first write. | Capped at **64 branches** (LRU); resolved-history entries expire after **30 days**. |
 | `triage.json` | The user's debt / false-positive verdicts, keyed by finding fingerprint. | Grows only on explicit user verdicts. |
 
 A finding's **fingerprint** is its structural identity (symbols, modules, rules,
@@ -37,7 +37,10 @@ linked worktrees append to the same files, and removing a worktree keeps its
 history. A project in a repo subdirectory keeps its own ledger under
 `.git/sensez/<subdirectory>/local-metrics/`. Outside git, the ledger stays in
 `.sensez/local-metrics/`. A ledger left in `.sensez/local-metrics/` by an older
-version moves into the shared directory the first time sensez writes metrics.
+version is merged into the shared one the first time sensez reads or writes
+metrics for that checkout, then removed. When a shared ledger already exists,
+old branch baselines are dropped and totals gain only the events still in the
+old log.
 
 Every event carries `worktree` (the checkout's directory name) and `head` (its
 `HEAD` commit), next to `session` and `branch`.
@@ -84,6 +87,13 @@ Backed by `totals.json` plus read-time derivations (`brainz::report`):
   to act on (Sensez never edits its own config).
 - **`recent_30d`** — the trust signals recomputed over the trailing 30 days, so
   trend is visible, not just the all-time average.
+- **`by_branch`** — the 20 most recently active branches: worktrees used, latest
+  `head`, scans, gate blocks, findings fixed and reintroduced, and
+  `findings_change` (findings in the last scan minus the first, so negative is
+  an improvement). It is `null` until a branch has two scans, and for
+  `unbranched`, which pools detached checkouts. Findings count as fixed when
+  they vanish between scans, so code removed or merged in from another branch is
+  counted too.
 - **`stale_findings`** / **`triaged`** — findings unresolved > 7 days (triage
   candidates) and the verdicts already recorded.
 

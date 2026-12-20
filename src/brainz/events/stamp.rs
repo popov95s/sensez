@@ -12,10 +12,7 @@ pub struct Stamp {
 impl Stamp {
     pub fn of(root: &Path) -> Self {
         Self {
-            worktree: root
-                .file_name()
-                .map(|name| name.to_string_lossy().into_owned())
-                .unwrap_or_default(),
+            worktree: crate::brainz::ledger::worktree_name(root),
             head: crate::diff::git::head_commit(root).unwrap_or_default(),
         }
     }

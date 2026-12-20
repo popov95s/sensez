@@ -85,3 +85,37 @@ fn legacy_ledger_moves_into_the_shared_one() {
     assert!(!legacy.exists());
     assert_eq!(store::load_events(&repo.root).len(), 2);
 }
+
+#[test]
+fn old_ledger_merges_into_a_shared_one_that_already_exists() {
+    let repo = GitTestRepo::new("t.py", "x = 1\n").unwrap();
+    let (_holder, linked) = linked_worktree(&repo);
+    store::save_totals(&linked, &Default::default()).unwrap();
+    store::append_events(&linked, &[outcome("linked")]).unwrap();
+    let legacy = repo.root.join(".sensez/local-metrics");
+    std::fs::create_dir_all(&legacy).unwrap();
+    let old = serde_json::to_string(&outcome("old")).unwrap();
+    std::fs::write(legacy.join("events.jsonl"), format!("{old}\n")).unwrap();
+
+    let events = store::load_events(&repo.root);
+
+    assert_eq!(events.len(), 2);
+    assert_eq!(
+        store::load_totals(&repo.root)
+            .outcomes
+            .values()
+            .sum::<u64>(),
+        1
+    );
+    assert!(!legacy.exists());
+}
+
+#[test]
+fn a_subdirectory_root_is_stamped_with_its_checkout_name() {
+    let repo = GitTestRepo::new("t.py", "x = 1\n").unwrap();
+    let (_holder, linked) = linked_worktree(&repo);
+    let package = linked.join("packages/api");
+    std::fs::create_dir_all(&package).unwrap();
+
+    assert_eq!(worktree_name(&package), "linked");
+}

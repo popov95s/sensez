@@ -41,6 +41,20 @@
     "searches": 0,
     "searches_zero_hit": 0
   },
+  "by_branch": [
+    {
+      "findings_change": null,
+      "findings_first_scan": 603,
+      "findings_last_scan": 603,
+      "gate_blocks": 0,
+      "reintroduced": 0,
+      "resolved": 0,
+      "scans": 1,
+      "worktrees": [
+        "zod"
+      ]
+    }
+  ],
   "calibration": [],
   "config_issues": [],
   "config_pressure": {
@@ -64,7 +78,7 @@
   },
   "mean_resolution_days": {},
   "precision_by_detector": {},
-  "privacy": "local-only metrics from .git/sensez/local-metrics/ \u2014 never exported",
+  "privacy": "local-only metrics from .git/sensez/local-metrics/ \u2014 never uploaded",
   "recent_30d": {
     "fix_reintroductions_by_detector": {},
     "mean_resolution_days": {},
