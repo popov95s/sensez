@@ -178,7 +178,7 @@ pub fn current_branch(path: &Path) -> Option<String> {
 #[cfg(feature = "mcp")]
 /// Where a path sits in its repository: the git directory shared by every
 /// worktree, and the path from the worktree's top level down to `path`.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RepoLocation {
     pub common_dir: PathBuf,
     pub prefix: PathBuf,
