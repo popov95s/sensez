@@ -40,7 +40,7 @@
   },
   "mean_resolution_days": {},
   "precision_by_detector": {},
-  "privacy": "local-only metrics from .sensez/local-metrics/ \u2014 never exported",
+  "privacy": "local-only metrics from .git/sensez/local-metrics/ \u2014 never exported",
   "recent_30d": {
     "fix_reintroductions_by_detector": {},
     "mean_resolution_days": {},
