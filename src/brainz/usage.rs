@@ -62,7 +62,7 @@ pub fn usage_report(root: &Path) -> Value {
     let (blocked, open) = gate_block_sets(&events, baseline.clone(), &branch);
     let session = hub::session_snapshot(root);
     json!({
-        "privacy": "local-only metrics from .git/sensez/local-metrics/ — never exported",
+        "privacy": "local-only metrics from .git/sensez/local-metrics/ — never uploaded",
         "config_issues": config_issues,
         "session": {
             "id": session.session_id,

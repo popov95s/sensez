@@ -71,12 +71,14 @@ pub(super) fn enabled(root: &Path) -> bool {
     state.enabled.unwrap_or(true)
 }
 
+pub(super) const UNBRANCHED: &str = "unbranched";
+
 pub(super) fn branch_key(root: &Path) -> Option<String> {
     crate::diff::git::current_branch(root)
 }
 
 pub(super) fn branch_label(root: &Path) -> String {
-    branch_key(root).unwrap_or_else(|| "unbranched".to_string())
+    branch_key(root).unwrap_or_else(|| UNBRANCHED.to_string())
 }
 
 pub(super) fn push(root: &Path, build: impl FnOnce(String, String, Stamp) -> Event) {
@@ -94,7 +96,7 @@ pub(super) fn push_on(
     if !enabled(root) {
         return;
     }
-    let label = branch.unwrap_or("unbranched").to_string();
+    let label = branch.unwrap_or(UNBRANCHED).to_string();
     let session = hub().session_id.clone();
     let event = build(session, label, Stamp::of(root));
     let mut hub = hub();

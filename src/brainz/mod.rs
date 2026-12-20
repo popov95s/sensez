@@ -1,5 +1,6 @@
 //! Records how the MCP server is used and how often its findings lead to real fixes.
 
+mod adoption;
 mod aging;
 mod branch_report;
 mod events;
@@ -10,7 +11,7 @@ mod gate_memory;
 mod hooks;
 mod hub;
 mod json_file;
-mod ledger;
+pub(crate) mod ledger;
 mod ranking;
 mod recapture;
 mod recapture_state;

@@ -1,5 +1,6 @@
 //! Where a repo's metrics live: one ledger shared by every worktree of the repo.
 
+use super::adoption::adopt_legacy;
 use crate::diff::git::{repo_location, RepoLocation};
 use anyhow::{Context, Result};
 use std::collections::HashMap;
@@ -19,14 +20,21 @@ pub(super) fn ensure(root: &Path) -> Result<PathBuf> {
         return crate::dotdir::ensure(root, Some("local-metrics"));
     };
     let shared = shared_dir(&location);
-    if !shared.is_dir() {
-        adopt_legacy(&legacy_dir(root), &shared)?;
-        fs::create_dir_all(&shared).with_context(|| format!("creating {}", shared.display()))?;
-    }
+    fs::create_dir_all(&shared).with_context(|| format!("creating {}", shared.display()))?;
     Ok(shared)
 }
 
-/// [`repo_location`] without a `git` run per metrics file access.
+/// Name of the checkout `root` belongs to.
+pub(super) fn worktree_name(root: &Path) -> String {
+    let top_level =
+        cached_location(root).map_or_else(|| root.to_path_buf(), |found| found.top_level);
+    top_level
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
+
+/// [`repo_location`] once per process and root, adopting any old ledger on the first look.
 fn cached_location(root: &Path) -> Option<RepoLocation> {
     static FOUND: OnceLock<Mutex<HashMap<PathBuf, RepoLocation>>> = OnceLock::new();
     let mut found = FOUND
@@ -37,6 +45,12 @@ fn cached_location(root: &Path) -> Option<RepoLocation> {
         return Some(location.clone());
     }
     let location = repo_location(root)?;
+    if let Err(err) = adopt_legacy(&legacy_dir(root), &shared_dir(&location)) {
+        eprintln!(
+            "[sensez metrics] adopting {}: {err:#}",
+            legacy_dir(root).display()
+        );
+    }
     found.insert(root.to_path_buf(), location.clone());
     Some(location)
 }
@@ -51,19 +65,6 @@ fn shared_dir(location: &RepoLocation) -> PathBuf {
 
 fn legacy_dir(root: &Path) -> PathBuf {
     root.join(".sensez").join("local-metrics")
-}
-
-fn adopt_legacy(legacy: &Path, shared: &Path) -> Result<()> {
-    if !legacy.is_dir() {
-        return Ok(());
-    }
-    if let Some(parent) = shared.parent() {
-        fs::create_dir_all(parent).with_context(|| format!("creating {}", parent.display()))?;
-    }
-    match fs::rename(legacy, shared) {
-        Err(_) if shared.is_dir() => Ok(()),
-        outcome => outcome.with_context(|| format!("moving {}", legacy.display())),
-    }
 }
 
 #[cfg(test)]

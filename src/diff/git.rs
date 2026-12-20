@@ -177,20 +177,27 @@ pub fn current_branch(path: &Path) -> Option<String> {
 
 #[cfg(feature = "mcp")]
 /// Where a path sits in its repository: the git directory shared by every
-/// worktree, and the path from the worktree's top level down to `path`.
+/// worktree, this worktree's top level, and the path from there down to `path`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RepoLocation {
     pub common_dir: PathBuf,
     pub prefix: PathBuf,
+    pub top_level: PathBuf,
 }
 
 #[cfg(feature = "mcp")]
 pub fn repo_location(path: &Path) -> Option<RepoLocation> {
-    let output = rev_parse(&["--git-common-dir", "--show-prefix"], path)?;
+    let args = ["--git-common-dir", "--show-prefix", "--show-toplevel"];
+    let output = rev_parse(&args, path)?;
     let mut lines = output.split('\n');
     let common_dir = path.join(lines.next()?).canonicalize().ok()?;
     let prefix = PathBuf::from(lines.next().unwrap_or_default());
-    Some(RepoLocation { common_dir, prefix })
+    let top_level = PathBuf::from(lines.next()?);
+    Some(RepoLocation {
+        common_dir,
+        prefix,
+        top_level,
+    })
 }
 
 #[cfg(feature = "mcp")]

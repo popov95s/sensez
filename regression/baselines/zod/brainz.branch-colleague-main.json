@@ -26,9 +26,8 @@
   "by_branch": [
     {
       "findings_change": -1,
-      "findings_first_full_scan": 1,
-      "findings_last_full_scan": 0,
-      "full_scans": 2,
+      "findings_first_scan": 1,
+      "findings_last_scan": 0,
       "gate_blocks": 0,
       "reintroduced": 0,
       "resolved": 1,
@@ -39,9 +38,8 @@
     },
     {
       "findings_change": 1,
-      "findings_first_full_scan": 0,
-      "findings_last_full_scan": 1,
-      "full_scans": 2,
+      "findings_first_scan": 0,
+      "findings_last_scan": 1,
       "gate_blocks": 0,
       "reintroduced": 0,
       "resolved": 0,
@@ -84,7 +82,7 @@
       "resolved": 1
     }
   },
-  "privacy": "local-only metrics from .git/sensez/local-metrics/ \u2014 never exported",
+  "privacy": "local-only metrics from .git/sensez/local-metrics/ \u2014 never uploaded",
   "recent_30d": {
     "fix_reintroductions_by_detector": {},
     "mean_resolution_days": {

@@ -1,5 +1,5 @@
 use super::*;
-use crate::brainz::events::Stamp;
+use crate::brainz::events::{Origin, Stamp};
 
 fn stamp(worktree: &str, head: &str) -> Stamp {
     Stamp {
@@ -43,25 +43,34 @@ fn gate_block(ts: u64, branch: &str) -> Event {
 }
 
 #[test]
-fn findings_change_compares_full_scans_and_ignores_gate_scans() {
+fn findings_change_compares_the_first_and_last_scan_from_any_origin() {
     let events = [
-        scan(10, "feat", Origin::Tool, 5, 0),
-        scan(20, "feat", Origin::Gate, 1, 0),
+        scan(10, "feat", Origin::Gate, 5, 0),
         scan(30, "feat", Origin::Tool, 2, 3),
     ];
 
     let report = by_branch(&events);
 
-    assert_eq!(report[0]["findings_first_full_scan"], 5);
-    assert_eq!(report[0]["findings_last_full_scan"], 2);
+    assert_eq!(report[0]["findings_first_scan"], 5);
+    assert_eq!(report[0]["findings_last_scan"], 2);
     assert_eq!(report[0]["findings_change"], -3);
 }
 
 #[test]
-fn findings_change_is_unknown_with_a_single_full_scan() {
+fn findings_change_is_unknown_with_a_single_scan() {
     let report = by_branch(&[scan(10, "feat", Origin::Tool, 5, 0), gate_block(11, "feat")]);
 
     assert_eq!(report[0]["findings_change"], Value::Null);
+}
+
+#[test]
+fn findings_change_is_unknown_for_detached_checkouts() {
+    let events = [
+        scan(10, "unbranched", Origin::Tool, 5, 0),
+        scan(20, "unbranched", Origin::Tool, 2, 0),
+    ];
+
+    assert_eq!(by_branch(&events)[0]["findings_change"], Value::Null);
 }
 
 #[test]

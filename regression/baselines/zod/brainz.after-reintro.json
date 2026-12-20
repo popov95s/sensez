@@ -54,9 +54,8 @@
   "by_branch": [
     {
       "findings_change": 1,
-      "findings_first_full_scan": 603,
-      "findings_last_full_scan": 604,
-      "full_scans": 4,
+      "findings_first_scan": 603,
+      "findings_last_scan": 604,
       "gate_blocks": 1,
       "reintroduced": 1,
       "resolved": 1,
@@ -110,7 +109,7 @@
       "resolved": 1
     }
   },
-  "privacy": "local-only metrics from .git/sensez/local-metrics/ \u2014 never exported",
+  "privacy": "local-only metrics from .git/sensez/local-metrics/ \u2014 never uploaded",
   "recent_30d": {
     "fix_reintroductions_by_detector": {
       "dead_code/function": {
