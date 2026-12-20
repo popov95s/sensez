@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-/// Controls Sensez' LOCAL-ONLY self-improvement data under `.sensez/local-metrics/`.
+/// Controls Sensez' LOCAL-ONLY self-improvement data in `.git/sensez/local-metrics/`.
 #[derive(Debug, Clone, Hash, Serialize, Deserialize)]
 #[serde(default)]
 pub struct SelfImprovement {

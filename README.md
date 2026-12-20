@@ -253,8 +253,8 @@ sensez brainz report .
 sensez brainz report . --json
 ```
 
-Everything remains under `.sensez/local-metrics/`. Sensez sends no telemetry
-and uploads no source code. Disable local metrics for a repository with:
+Everything remains in `.git/sensez/local-metrics/`, shared by every worktree of
+the repository. Sensez sends no telemetry and uploads no source code. Disable local metrics for a repository with:
 
 ```toml
 [self_improvement]

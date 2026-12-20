@@ -7,6 +7,7 @@ fn absorb_aggregates_each_event_kind() {
         ts: 10,
         session: "s".into(),
         branch: "main".into(),
+        stamp: Stamp::default(),
         ms: 5,
         origin: Origin::Gate,
         reported: BTreeMap::from([("dead_code/function".into(), 3)]),
@@ -32,6 +33,7 @@ fn absorb_aggregates_each_event_kind() {
         ts: 20,
         session: "s".into(),
         branch: "main".into(),
+        stamp: Stamp::default(),
         ms: 5,
         query_len: 12,
         hits: 4,
@@ -44,6 +46,7 @@ fn absorb_aggregates_each_event_kind() {
         ts: 30,
         session: "s".into(),
         branch: "main".into(),
+        stamp: Stamp::default(),
         detector: "duplication".into(),
         verdict: TriageVerdict::Debt,
         count: 2,
@@ -76,6 +79,7 @@ fn outcome_event_keeps_its_on_disk_field_names() {
         ts: 1,
         session: "s".into(),
         branch: "main".into(),
+        stamp: Stamp::default(),
         detector: "dead_code/function".into(),
         verdict: TriageVerdict::FalsePositive,
         count: 1,
@@ -100,4 +104,36 @@ fn outcome_tally_keys_round_trip_as_verdict_colon_detector() {
 
     assert!(json.contains(r#""debt:smells/god_module":2"#), "{json}");
     assert_eq!(back.outcomes, totals.outcomes);
+}
+
+#[test]
+fn log_lines_written_before_stamps_still_parse() {
+    let line =
+        r#"{"event":"gate_block","ts":5,"session":"s","branch":"main","fingerprints":["a"]}"#;
+
+    let event: Event = serde_json::from_str(line).unwrap();
+
+    assert!(matches!(event, Event::GateBlock { stamp, .. } if stamp == Stamp::default()));
+}
+
+#[test]
+fn stamp_is_written_flat_next_to_the_branch() {
+    let event = Event::GateBlock {
+        ts: 5,
+        session: "s".into(),
+        branch: "main".into(),
+        stamp: Stamp {
+            worktree: "checkout".into(),
+            head: "abc123".into(),
+        },
+        scope: None,
+        fingerprints: vec![],
+    };
+
+    let json = serde_json::to_value(&event).unwrap();
+
+    assert_eq!(
+        (json["worktree"].as_str(), json["head"].as_str()),
+        (Some("checkout"), Some("abc123"))
+    );
 }

@@ -101,10 +101,11 @@ fn recapture(root: &Path, branch: &str, threshold: Option<usize>, baseline_ts: u
     hub::mark_rescanned(root, now);
     let (resolved, reintroduced) = (aging.resolved, aging.reintroduced);
     if !resolved.is_empty() || !reintroduced.is_empty() {
-        hub::push(root, move |session, branch| Event::AutoResolve {
+        hub::push(root, move |session, branch, stamp| Event::AutoResolve {
             ts: now,
             session,
             branch,
+            stamp,
             resolved,
             reintroduced,
         });

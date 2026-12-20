@@ -2,22 +2,19 @@
 
 use super::events::{Event, Totals};
 use super::json_file;
+use super::ledger;
 use anyhow::{Context, Result};
 use std::fs;
-use std::path::{Path, PathBuf};
-
-pub(super) fn dir(root: &Path) -> PathBuf {
-    root.join(".sensez").join("local-metrics")
-}
+use std::path::Path;
 
 /// Load the repo's all-time aggregates.
 pub fn load_totals(root: &Path) -> Totals {
-    json_file::load_or_default(&dir(root).join("totals.json"))
+    json_file::load_or_default(&ledger::dir(root).join("totals.json"))
 }
 
 /// Atomically replace the repo's all-time aggregates.
 pub fn save_totals(root: &Path, totals: &Totals) -> Result<()> {
-    let d = crate::dotdir::ensure(root, Some("local-metrics"))?;
+    let d = ledger::ensure(root)?;
     let json = serde_json::to_vec_pretty(totals).context("serializing totals")?;
     write_durable(&d.join("totals.json"), &json)
 }
@@ -49,7 +46,7 @@ pub fn append_events(root: &Path, events: &[Event]) -> Result<()> {
     if events.is_empty() {
         return Ok(());
     }
-    let d = crate::dotdir::ensure(root, Some("local-metrics"))?;
+    let d = ledger::ensure(root)?;
     let mut lines = String::new();
     for event in events {
         lines.push_str(&serde_json::to_string(event).context("serializing event")?);
@@ -73,7 +70,7 @@ const EVENTS_MAX_BYTES: u64 = 4 * 1024 * 1024;
 
 /// Parse the repo's event log (skipping any unparseable lines).
 pub fn load_events(root: &Path) -> Vec<Event> {
-    fs::read_to_string(dir(root).join("events.jsonl"))
+    fs::read_to_string(ledger::dir(root).join("events.jsonl"))
         .map(|text| {
             text.lines()
                 .filter_map(|line| serde_json::from_str(line).ok())
@@ -84,7 +81,7 @@ pub fn load_events(root: &Path) -> Vec<Event> {
 
 /// If the event log has grown past [`EVENTS_MAX_BYTES`], rewrite it keeping only events at or after `keep_after`.
 pub fn compact_events(root: &Path, keep_after: u64) -> Result<()> {
-    let path = dir(root).join("events.jsonl");
+    let path = ledger::dir(root).join("events.jsonl");
     let oversize = fs::metadata(&path)
         .map(|m| m.len() > EVENTS_MAX_BYTES)
         .unwrap_or(false);

@@ -2,8 +2,8 @@
 
 use super::file_lock;
 use super::fingerprint::{Detector, Pillar};
-use super::store;
 use super::verdict::TriageVerdict;
+use super::{ledger, store};
 use anyhow::{anyhow, Context, Result};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -33,11 +33,11 @@ pub struct Marked {
 pub type Triage = BTreeMap<String, Verdict>;
 
 pub fn load(root: &Path) -> Triage {
-    super::json_file::load_or_default(&store::dir(root).join("triage.json"))
+    super::json_file::load_or_default(&ledger::dir(root).join("triage.json"))
 }
 
 fn save(root: &Path, triage: &Triage) -> Result<()> {
-    let d = crate::dotdir::ensure(root, Some("local-metrics"))?;
+    let d = ledger::ensure(root)?;
     let json = serde_json::to_vec_pretty(triage).context("serializing triage")?;
     store::write_durable(&d.join("triage.json"), &json)
 }

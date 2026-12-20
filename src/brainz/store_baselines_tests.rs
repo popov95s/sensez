@@ -1,5 +1,6 @@
 use super::*;
 use crate::brainz::fingerprint::{AgedEntry, Detector, Label, ResolvedRecord};
+use crate::brainz::ledger;
 use crate::report::Pillar;
 
 fn prints(symbol: &str, first_seen: u64) -> Aged {
@@ -44,7 +45,7 @@ fn write_legacy(root: &Path, branches: &[(&str, u64, Aged, ResolvedHistory)]) {
             (branch.to_string(), entry)
         })
         .collect();
-    std::fs::create_dir_all(dir(root)).unwrap();
+    std::fs::create_dir_all(ledger::dir(root)).unwrap();
     let legacy = serde_json::json!({ "branches": entries });
     std::fs::write(legacy_path(root), serde_json::to_vec(&legacy).unwrap()).unwrap();
 }

@@ -355,7 +355,7 @@ enabled = false
 repeat_limit = 2   # how often the gate re-reports the same finding before auto-deferring
 
 [self_improvement]
-enabled = false    # stops even the on-disk recording under .sensez/local-metrics/
+enabled = false    # stops even the on-disk recording under .git/sensez/local-metrics/
 ```
 
 ## Recipes

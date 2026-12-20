@@ -45,7 +45,7 @@ fn gate_baseline_feeds_resolved_recapture() {
     assert_eq!(resp["isError"], false);
     assert!(repo
         .root
-        .join(".sensez/local-metrics/baselines.json")
+        .join(".git/sensez/local-metrics/baselines.json")
         .exists());
 
     std::fs::write(&repo.file, "print('fixed')\n").unwrap();
@@ -111,7 +111,7 @@ fn gate_without_metrics_blocks_an_unchanged_finding_once() {
     assert_block(&gate(&json!({"path": repo.path})).unwrap());
     let second = gate(&json!({"path": repo.path})).unwrap();
     assert_eq!(second["content"][0]["text"], "{}");
-    assert!(!repo.root.join(".sensez/local-metrics").exists());
+    assert!(!repo.root.join(".git/sensez").exists());
 }
 
 #[test]

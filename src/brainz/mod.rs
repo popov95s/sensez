@@ -9,6 +9,7 @@ mod gate_memory;
 mod hooks;
 mod hub;
 mod json_file;
+mod ledger;
 mod ranking;
 mod recapture;
 mod recapture_state;

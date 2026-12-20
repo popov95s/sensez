@@ -25,7 +25,7 @@ impl Drop for FileLock {
 
 /// Acquire an exclusive advisory lock on `name` within the local-metrics dir.
 pub(super) fn acquire(root: &Path, name: &str) -> Result<FileLock> {
-    acquire_in(&crate::dotdir::ensure(root, Some("local-metrics"))?, name)
+    acquire_in(&super::ledger::ensure(root)?, name)
 }
 
 /// Acquire an exclusive advisory lock on `dir/name`, waiting at most [`GIVE_UP_AFTER`].

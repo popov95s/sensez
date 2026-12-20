@@ -62,10 +62,11 @@ pub fn record_scan(
     } else {
         (BTreeMap::new(), BTreeMap::new())
     };
-    hub::push_on(root, branch, move |session, branch| Event::Scan {
+    hub::push_on(root, branch, move |session, branch, stamp| Event::Scan {
         ts: now,
         session,
         branch,
+        stamp,
         ms: elapsed.as_millis() as u64,
         origin,
         reported,
@@ -110,10 +111,11 @@ pub fn record_search(
     ms: u64,
 ) {
     let first_on_repo = store::load_totals(root).searches == 0 && hub::session_searches(root) == 0;
-    hub::push(root, |session, branch| Event::Search {
+    hub::push(root, |session, branch, stamp| Event::Search {
         ts: hub::now(),
         session,
         branch,
+        stamp,
         ms,
         query_len: query_len as u64,
         hits: hits as u64,
@@ -130,12 +132,15 @@ pub fn record_gate_block(root: &Path, branch: Option<&str>, scope: Option<&str>,
         .flatten()
         .map(|p| p.key())
         .collect();
-    hub::push_on(root, branch, move |session, branch| Event::GateBlock {
-        ts: hub::now(),
-        session,
-        branch,
-        scope: scope.map(str::to_string),
-        fingerprints,
+    hub::push_on(root, branch, move |session, branch, stamp| {
+        Event::GateBlock {
+            ts: hub::now(),
+            session,
+            branch,
+            stamp,
+            scope: scope.map(str::to_string),
+            fingerprints,
+        }
     });
 }
 
@@ -146,10 +151,11 @@ fn record_outcome(
     count: u64,
     detail: Option<String>,
 ) {
-    hub::push(root, |session, branch| Event::Outcome {
+    hub::push(root, |session, branch, stamp| Event::Outcome {
         ts: hub::now(),
         session,
         branch,
+        stamp,
         detector: detector.to_string(),
         verdict,
         count,

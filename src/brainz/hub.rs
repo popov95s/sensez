@@ -1,6 +1,6 @@
 //! In-memory metrics hub: per-process session state, repo caches, and event queue.
 
-use super::events::{Event, Totals};
+use super::events::{Event, Stamp, Totals};
 use crate::source_state::SourceState;
 use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
@@ -79,7 +79,7 @@ pub(super) fn branch_label(root: &Path) -> String {
     branch_key(root).unwrap_or_else(|| "unbranched".to_string())
 }
 
-pub(super) fn push(root: &Path, build: impl FnOnce(String, String) -> Event) {
+pub(super) fn push(root: &Path, build: impl FnOnce(String, String, Stamp) -> Event) {
     if enabled(root) {
         push_on(root, branch_key(root).as_deref(), build);
     }
@@ -89,14 +89,14 @@ pub(super) fn push(root: &Path, build: impl FnOnce(String, String) -> Event) {
 pub(super) fn push_on(
     root: &Path,
     branch: Option<&str>,
-    build: impl FnOnce(String, String) -> Event,
+    build: impl FnOnce(String, String, Stamp) -> Event,
 ) {
     if !enabled(root) {
         return;
     }
     let label = branch.unwrap_or("unbranched").to_string();
     let session = hub().session_id.clone();
-    let event = build(session, label);
+    let event = build(session, label, Stamp::of(root));
     let mut hub = hub();
     let state = hub.repos.entry(root.to_path_buf()).or_default();
     state.session.absorb(&event);

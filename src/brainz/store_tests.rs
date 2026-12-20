@@ -1,4 +1,4 @@
-use super::events::{Event, OutcomeKey, Totals};
+use super::events::{Event, OutcomeKey, Stamp, Totals};
 use super::fingerprint::{Aged, AgedEntry, Detector, Label, Pillar, ResolvedHistory};
 use super::store::*;
 use super::verdict::TriageVerdict;
@@ -18,6 +18,7 @@ fn totals_and_events_roundtrip() {
         ts: 1,
         session: "s".into(),
         branch: "main".into(),
+        stamp: Stamp::default(),
         detector: "smells".into(),
         verdict: TriageVerdict::Debt,
         count: 1,

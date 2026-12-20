@@ -2,7 +2,7 @@
 
 use super::super::file_lock;
 use super::super::fingerprint::{Aged, ResolvedHistory};
-use super::{dir, json_file, write_durable};
+use super::{json_file, ledger, write_durable};
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -33,16 +33,16 @@ struct BranchIndex {
 }
 
 fn index_path(root: &Path) -> PathBuf {
-    dir(root).join("baselines.json")
+    ledger::dir(root).join("baselines.json")
 }
 
 fn legacy_path(root: &Path) -> PathBuf {
-    dir(root).join("last-scan.json")
+    ledger::dir(root).join("last-scan.json")
 }
 
 fn branch_path(root: &Path, branch: &str) -> PathBuf {
     let name = format!("{:016x}.json", crate::fingerprints::hash_parts(&[branch]));
-    dir(root).join("baselines").join(name)
+    ledger::dir(root).join("baselines").join(name)
 }
 
 fn load_index(root: &Path) -> BranchIndex {
@@ -152,7 +152,7 @@ fn commit(
     write: BranchWrite,
     previous: Option<BranchData>,
 ) -> Result<()> {
-    let branches = crate::dotdir::ensure(root, Some("local-metrics"))?.join("baselines");
+    let branches = ledger::ensure(root)?.join("baselines");
     std::fs::create_dir_all(&branches)
         .with_context(|| format!("creating {}", branches.display()))?;
     for (branch, entry) in &mut index.branches {

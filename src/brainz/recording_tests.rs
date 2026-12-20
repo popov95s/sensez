@@ -1,4 +1,5 @@
 use super::*;
+use crate::brainz::ledger;
 use crate::test_support::GitTestRepo;
 use serde_json::json;
 
@@ -33,7 +34,7 @@ fn unnamed_branch_scan_does_not_diff_against_shared_baseline() {
     let totals = store::load_totals(root);
     assert!(totals.resolved_by_detector.is_empty());
     assert!(totals.reintroduced_by_detector.is_empty());
-    assert!(!store::dir(root).join("baselines.json").exists());
+    assert!(!ledger::dir(root).join("baselines.json").exists());
 }
 
 #[test]
@@ -57,7 +58,7 @@ fn detached_scan_does_not_reuse_a_named_branch_baseline() {
         Origin::Tool,
     );
     crate::brainz::flush();
-    assert!(store::dir(root).join("baselines.json").exists());
+    assert!(ledger::dir(root).join("baselines.json").exists());
 
     assert!(repo.git(&["checkout", "--detach"]));
     record_scan(
