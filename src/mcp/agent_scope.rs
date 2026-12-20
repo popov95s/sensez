@@ -1,7 +1,4 @@
 //! Derive one Claude session's changed lines from its Stop-hook transcript.
-//!
-//! This runs inside the existing Stop gate call. It never exposes
-//! a tracking tool to the model and does not require a second MCP round trip.
 
 use crate::diff::ChangedLines;
 use anyhow::{Context, Result};
@@ -9,22 +6,27 @@ use serde_json::{Map, Value};
 use std::path::{Path, PathBuf};
 
 pub(super) fn id(session_id: Option<&str>) -> Option<String> {
-    useful(session_id).map(|id| format!("session:{id}"))
+    session_id.map(|id| format!("session:{id}"))
 }
 
 pub(super) fn changes(root: &Path, transcript: &Path) -> Result<ChangedLines> {
     let text = std::fs::read_to_string(transcript)
         .with_context(|| format!("reading Claude transcript {}", transcript.display()))?;
     let mut changed = ChangedLines::default();
+    let mut unreadable = 0;
     for line in text.lines().filter(|line| !line.trim().is_empty()) {
-        let value: Value = serde_json::from_str(line).context("parsing Claude transcript JSONL")?;
-        collect(root, &value, &mut changed);
+        match serde_json::from_str::<Value>(line) {
+            Ok(value) => collect(root, &value, &mut changed),
+            Err(_) => unreadable += 1,
+        }
+    }
+    if unreadable > 0 {
+        eprintln!(
+            "[sensez gate] skipped {unreadable} unparseable line(s) in {}",
+            transcript.display()
+        );
     }
     Ok(changed)
-}
-
-fn useful(value: Option<&str>) -> Option<&str> {
-    value.filter(|value| !value.is_empty() && !value.starts_with("${"))
 }
 
 fn collect(root: &Path, value: &Value, changed: &mut ChangedLines) {
@@ -61,6 +63,13 @@ fn record(root: &Path, object: &Map<String, Value>, changed: &mut ChangedLines) 
     match name {
         "Write" => changed.add_full_file(&file),
         "Edit" => record_edit(&file, input, changed),
+        "MultiEdit" => input
+            .get("edits")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_object)
+            .for_each(|edit| record_edit(&file, edit, changed)),
         _ => {}
     }
 }
@@ -74,68 +83,44 @@ fn resolve(root: &Path, raw: &str) -> PathBuf {
     }
 }
 
-fn record_edit(file: &Path, input: &Map<String, Value>, changed: &mut ChangedLines) {
-    let replacement = input
+/// Scope an edit to where its replacement sits now, or to the whole file when that is ambiguous.
+fn record_edit(file: &Path, edit: &Map<String, Value>, changed: &mut ChangedLines) {
+    if let Some(removed) = edit.get("old_string").and_then(Value::as_str) {
+        let identifier_chars =
+            crate::profiles::registry::identifier_extra_chars_for_path(Some(file));
+        changed.add_removed_text(removed, &identifier_chars);
+    }
+    let replacement = edit
         .get("new_string")
         .and_then(Value::as_str)
         .unwrap_or_default();
-    if replacement.is_empty() {
-        // A deletion has no replacement span to locate after the edit. Scan
-        // the file rather than silently omitting a change that can alter a
-        // structural finding.
+    let replace_all = edit
+        .get("replace_all")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    let text = std::fs::read_to_string(file).unwrap_or_default();
+    let ranges: Vec<(usize, usize)> = if replacement.is_empty() {
+        Vec::new()
+    } else {
+        text.match_indices(replacement)
+            .map(|(offset, _)| line_range(&text, offset, replacement))
+            .collect()
+    };
+    if ranges.len() == 1 || (replace_all && !ranges.is_empty()) {
+        ranges
+            .into_iter()
+            .for_each(|(start, end)| changed.add(file, start, end));
+    } else {
         changed.add_full_file(file);
-        return;
-    }
-    let range = std::fs::read_to_string(file)
-        .ok()
-        .and_then(|text| line_range(&text, replacement));
-    match range {
-        Some((start, end)) => changed.add(file, start, end),
-        None => changed.add_full_file(file),
     }
 }
 
-fn line_range(text: &str, replacement: &str) -> Option<(usize, usize)> {
-    let offset = text.find(replacement)?;
+fn line_range(text: &str, offset: usize, replacement: &str) -> (usize, usize) {
     let start = text[..offset].bytes().filter(|byte| *byte == b'\n').count() + 1;
     let end = start + replacement.bytes().filter(|byte| *byte == b'\n').count();
-    Some((start, end.max(start)))
+    (start, end)
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    #[test]
-    fn separate_session_transcripts_keep_write_scopes_separate() {
-        let tmp = tempfile::tempdir().unwrap();
-        let root = tmp.path();
-        let a = root.join("session_a.py");
-        let b = root.join("session_b.py");
-        std::fs::write(&a, "def session_a():\n    return 1\n").unwrap();
-        std::fs::write(&b, "def session_b():\n    return 2\n").unwrap();
-        let a_log = transcript(root, "a.jsonl", &a);
-        let b_log = transcript(root, "b.jsonl", &b);
-
-        let changed_a = changes(root, &a_log).unwrap();
-        let changed_b = changes(root, &b_log).unwrap();
-        assert!(changed_a.touches_file(&a) && !changed_a.touches_file(&b));
-        assert!(changed_b.touches_file(&b) && !changed_b.touches_file(&a));
-    }
-
-    #[test]
-    fn session_id_is_the_scope_identity() {
-        assert_eq!(
-            id(Some("session-123")).as_deref(),
-            Some("session:session-123")
-        );
-    }
-
-    fn transcript(root: &Path, name: &str, file: &Path) -> PathBuf {
-        let path = root.join(name);
-        let line = json!({"name": "Write", "input": {"file_path": file}});
-        std::fs::write(&path, line.to_string()).unwrap();
-        path
-    }
-}
+#[path = "agent_scope_tests.rs"]
+mod tests;

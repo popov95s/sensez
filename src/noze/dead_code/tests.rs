@@ -1,15 +1,21 @@
 use super::*;
+use crate::config::model::DeadCode;
 use crate::report::Confidence;
-use crate::spine::parser::parse_file;
+use crate::spine::ir::FileId;
+use crate::spine::parser::{parse_file, SymbolKind};
 use std::fs;
 
 fn cfg() -> DeadCode {
     DeadCode {
-        entrypoints: vec![],
+        registration_decorators: vec![],
         entrypoint_names: vec![],
         entrypoint_bases: vec![],
-        entry_points: vec![],
+        entry_globs: vec![],
+        test_sources: vec![],
+        test_support: vec![],
         entry_modules: vec![],
+        orphan_modules: true,
+        unimported_dir_share: 50,
         unused_imports: false,
         unused_methods: false,
         unused_properties: false,
@@ -31,7 +37,7 @@ fn configured_class_bases_mark_dynamic_entrypoints() {
     )
     .unwrap();
 
-    let files = vec![parse_file(&dir.join("apps.py"), 0).unwrap()];
+    let files = vec![parse_file(&dir.join("apps.py"), FileId::from_index(0)).unwrap()];
     let cg = crate::spine::graph::build(&files, &[]);
     let mut cfg = cfg();
     cfg.entrypoint_bases = vec!["AppConfig".to_string()];
@@ -60,7 +66,7 @@ fn python_profile_class_bases_mark_dynamic_entrypoints_by_default() {
     )
     .unwrap();
 
-    let files = vec![parse_file(&dir.join("apps.py"), 0).unwrap()];
+    let files = vec![parse_file(&dir.join("apps.py"), FileId::from_index(0)).unwrap()];
     let cg = crate::spine::graph::build(&files, &[]);
     let dead: Vec<_> = detect(
         &cg,
@@ -91,7 +97,7 @@ fn flags_unused_functions_only_by_default() {
     let files: Vec<_> = ["lib.py", "app.py"]
         .iter()
         .enumerate()
-        .map(|(i, n)| parse_file(&dir.join(n), i as u32).unwrap())
+        .map(|(i, n)| parse_file(&dir.join(n), FileId::from_index(i)).unwrap())
         .collect();
     let cg = crate::spine::graph::build(&files, &[]);
 
@@ -101,7 +107,6 @@ fn flags_unused_functions_only_by_default() {
         .collect();
     assert!(dead.contains(&"dead_fn".to_string()));
     assert!(!dead.contains(&"used_fn".to_string()));
-    // module-level variable is OFF by default
     assert!(!dead.contains(&"DEAD_CONST".to_string()));
 
     let mut on = cfg();
@@ -124,7 +129,7 @@ fn unused_properties_are_opt_in_dead_code() {
     )
     .unwrap();
 
-    let files = vec![parse_file(&dir.join("model.py"), 0).unwrap()];
+    let files = vec![parse_file(&dir.join("model.py"), FileId::from_index(0)).unwrap()];
     let cg = crate::spine::graph::build(&files, &[]);
 
     let default = crate::config::model::Config::default().dead_code;
@@ -143,9 +148,6 @@ fn unused_properties_are_opt_in_dead_code() {
     assert!(opted_in.contains(&"User.stale".to_string()));
 }
 
-/// Python profile defaults treat alembic migrations, docs/examples, and test
-/// files as entry points: their symbols aren't flagged dead (external runners
-/// call them), but real dead code elsewhere still is.
 #[test]
 fn alembic_and_tests_excluded_by_default() {
     let tmp = tempfile::tempdir().unwrap();
@@ -186,10 +188,10 @@ fn alembic_and_tests_excluded_by_default() {
     let files: Vec<_> = names
         .iter()
         .enumerate()
-        .map(|(i, n)| parse_file(&dir.join(n), i as u32).unwrap())
+        .map(|(i, n)| parse_file(&dir.join(n), FileId::from_index(i)).unwrap())
         .collect();
     let cg = crate::spine::graph::build(&files, &[]);
-    let cfg = crate::config::model::Config::default().dead_code; // includes default entry_points
+    let cfg = crate::config::model::Config::default().dead_code;
     let dead: Vec<_> = detect(&cg, &files, &cfg)
         .iter()
         .map(|f| f.symbol.clone())
@@ -217,10 +219,6 @@ fn alembic_and_tests_excluded_by_default() {
     );
 }
 
-/// A symbol reached via module attribute access (`crud.fetch_rows()`) is
-/// credited to *that* module precisely: `pkg.crud.fetch_rows` is live, but a
-/// same-named `fetch_rows` in an unrelated, unimported module stays flagged
-/// (proving it's per-binding resolution, not a global name match).
 #[test]
 fn module_attribute_access_is_credited_precisely() {
     let tmp = tempfile::tempdir().unwrap();
@@ -228,7 +226,6 @@ fn module_attribute_access_is_credited_precisely() {
     fs::create_dir_all(dir.join("pkg")).unwrap();
     fs::write(dir.join("pkg/__init__.py"), "").unwrap();
     fs::write(dir.join("pkg/crud.py"), "def fetch_rows():\n    return 1\n").unwrap();
-    // Same symbol name, different module, never imported or accessed.
     fs::write(
         dir.join("pkg/other.py"),
         "def fetch_rows():\n    return 2\n",
@@ -249,7 +246,7 @@ fn module_attribute_access_is_credited_precisely() {
     let files: Vec<_> = names
         .iter()
         .enumerate()
-        .map(|(i, n)| parse_file(&dir.join(n), i as u32).unwrap())
+        .map(|(i, n)| parse_file(&dir.join(n), FileId::from_index(i)).unwrap())
         .collect();
     let cg = crate::spine::graph::build(&files, &[]);
     let dead: Vec<_> = detect(&cg, &files, &cfg())
@@ -267,11 +264,8 @@ fn module_attribute_access_is_credited_precisely() {
     );
 }
 
-/// An unimported "app" module with a decorated route handler must NOT flag the
-/// handler, and a plain unused function there is Low (the module might be an
-/// undeclared entry point) — never High.
 #[test]
-fn decorated_handlers_live_unimported_module_is_low() {
+fn decorated_handlers_live_unimported_module_is_medium() {
     let tmp = tempfile::tempdir().unwrap();
     let dir = tmp.path().to_path_buf();
     fs::create_dir_all(&dir).unwrap();
@@ -280,7 +274,7 @@ fn decorated_handlers_live_unimported_module_is_low() {
         "import framework\n\napp = framework.App()\n\n\n@app.get(\"/\")\ndef handler():\n    return 1\n\n\ndef plain():\n    return 2\n",
     )
     .unwrap();
-    let files = vec![parse_file(&dir.join("app.py"), 0).unwrap()];
+    let files = vec![parse_file(&dir.join("app.py"), FileId::from_index(0)).unwrap()];
     let cg = crate::spine::graph::build(&files, &[]);
     let findings = detect(&cg, &files, &cfg());
 
@@ -293,9 +287,6 @@ fn decorated_handlers_live_unimported_module_is_low() {
         .iter()
         .find(|f| f.symbol == "plain")
         .expect("plain is unused");
-    assert_eq!(
-        plain.confidence,
-        Confidence::Low,
-        "0-inbound module ⇒ Low, not High"
-    );
+    assert_eq!(plain.confidence, Confidence::Medium, "{plain:?}");
+    assert_eq!(plain.reason, "unreachable_module", "{plain:?}");
 }

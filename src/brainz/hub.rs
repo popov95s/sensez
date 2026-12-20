@@ -13,8 +13,7 @@ pub(super) struct Baseline {
     pub ts: u64,
     pub ms: u64,
     pub threshold: Option<usize>,
-    /// Branch the baseline was taken on. Recapture skips when the working tree
-    /// has since switched branches (the re-scan would reflect different code).
+    /// Branch the baseline was taken on.
     pub branch: String,
     pub source_state: Option<SourceState>,
 }
@@ -81,12 +80,23 @@ pub(super) fn branch_label(root: &Path) -> String {
 }
 
 pub(super) fn push(root: &Path, build: impl FnOnce(String, String, Stamp) -> Event) {
+    if enabled(root) {
+        push_on(root, branch_key(root).as_deref(), build);
+    }
+}
+
+/// [`push`] with the branch the caller already resolved.
+pub(super) fn push_on(
+    root: &Path,
+    branch: Option<&str>,
+    build: impl FnOnce(String, String, Stamp) -> Event,
+) {
     if !enabled(root) {
         return;
     }
-    let branch = branch_label(root);
+    let label = branch.unwrap_or("unbranched").to_string();
     let session = hub().session_id.clone();
-    let event = build(session, branch, Stamp::of(root));
+    let event = build(session, label, Stamp::of(root));
     let mut hub = hub();
     let state = hub.repos.entry(root.to_path_buf()).or_default();
     state.session.absorb(&event);
@@ -120,10 +130,10 @@ pub(super) fn baselines() -> Vec<(PathBuf, Baseline)> {
         .collect()
 }
 
-pub(super) fn mark_rescanned(root: &Path) {
+pub(super) fn mark_rescanned(root: &Path, ts: u64) {
     if let Some(state) = hub().repos.get_mut(root) {
         if let Some(baseline) = state.baseline.as_mut() {
-            baseline.ts = now();
+            baseline.ts = ts;
             baseline.source_state = state.observed_source_state.clone();
         }
     }

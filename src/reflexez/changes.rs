@@ -1,3 +1,6 @@
+use crate::diff::git::DiffSource;
+use crate::profiles::registry;
+use crate::spine::ir::Language;
 use anyhow::Result;
 use std::path::{Path, PathBuf};
 
@@ -10,21 +13,15 @@ pub struct ChangeScope {
 pub fn resolve(
     root: &Path,
     base: Option<&str>,
-    staged: bool,
+    source: DiffSource,
     explicit: &[PathBuf],
 ) -> Result<ChangeScope> {
     if !explicit.is_empty() {
         let repository = crate::diff::git::repository_root(root)?;
+        let cwd = std::env::current_dir().unwrap_or_else(|_| repository.clone());
         let files: Vec<_> = explicit
             .iter()
-            .map(|path| {
-                let candidate = if path.is_absolute() {
-                    path.clone()
-                } else {
-                    repository.join(path)
-                };
-                std::fs::canonicalize(&candidate).unwrap_or(candidate)
-            })
+            .map(|path| explicit_file(path, &cwd, &repository))
             .collect();
         return Ok(ChangeScope {
             fallback_reasons: fallback_reasons(&files, &[]),
@@ -32,7 +29,7 @@ pub fn resolve(
             files,
         });
     }
-    let changed = crate::diff::git::changed_paths(root, base, staged)?;
+    let changed = crate::diff::git::changed_paths(root, base, source)?;
     Ok(ChangeScope {
         repository: changed.root,
         fallback_reasons: fallback_reasons(&changed.paths, &changed.deleted),
@@ -40,10 +37,23 @@ pub fn resolve(
     })
 }
 
+/// A `--changed-file` path: relative to `cwd` when it exists there, else to the repository.
+fn explicit_file(path: &Path, cwd: &Path, repository: &Path) -> PathBuf {
+    let from_cwd = cwd.join(path);
+    let candidate = if from_cwd.exists() {
+        from_cwd
+    } else {
+        repository.join(path)
+    };
+    std::fs::canonicalize(&candidate).unwrap_or(candidate)
+}
+
 fn fallback_reasons(files: &[PathBuf], deleted: &[PathBuf]) -> Vec<String> {
     let mut reasons = Vec::new();
-    if !deleted.is_empty() {
-        reasons.push("a tracked file was deleted; prior dependency edges are unavailable".into());
+    if deleted.iter().any(|path| is_source(path)) {
+        reasons.push(
+            "a tracked source file was deleted; prior dependency edges are unavailable".into(),
+        );
     }
     reasons.extend(
         files
@@ -55,7 +65,7 @@ fn fallback_reasons(files: &[PathBuf], deleted: &[PathBuf]) -> Vec<String> {
     reasons
 }
 
-fn global_trigger(path: &Path) -> Option<&'static str> {
+pub(super) fn global_trigger(path: &Path) -> Option<&'static str> {
     let name = path.file_name()?.to_str()?;
     if matches!(
         name,
@@ -101,21 +111,18 @@ fn global_trigger(path: &Path) -> Option<&'static str> {
     None
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn recognizes_configuration_and_shared_setup_triggers() {
-        for path in [
-            "sensez.toml",
-            "pyproject.toml",
-            "vitest.config.ts",
-            "tests/test_setup.py",
-            ".env.test.local",
-        ] {
-            assert!(global_trigger(Path::new(path)).is_some(), "{path}");
-        }
-        assert!(global_trigger(Path::new("src/setup.ts")).is_none());
-    }
+/// Language of a source file whose tests reflexez can select: its profile names a test runner.
+pub(super) fn source_language(path: &Path) -> Option<Language> {
+    registry::parse_for_path(path)
+        .map(|profile| profile.info())
+        .filter(|info| !info.test_runners.is_empty())
+        .map(|info| info.language)
 }
+
+pub(super) fn is_source(path: &Path) -> bool {
+    source_language(path).is_some()
+}
+
+#[cfg(test)]
+#[path = "changes_tests.rs"]
+mod tests;

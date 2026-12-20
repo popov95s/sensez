@@ -1,9 +1,4 @@
 //! In-memory linear similarity search over the flat vector set.
-//!
-//! Vectors are L2-normalized, so cosine similarity is a plain dot product. For
-//! the doc counts a codebase produces (well under 10k), a rayon sweep + partial
-//! sort is sub-millisecond — no vector database needed. We rank indices and clone
-//! only the `top_k` survivors (never every `symbol_path` per query).
 
 use super::cache::CachedDoc;
 use crate::eyez::DocKind;
@@ -24,7 +19,13 @@ pub struct SearchHit {
 }
 
 /// The `k` docs whose vectors are most similar to `query`.
-pub fn top_k(vectors: &[Vec<f32>], docs: &[CachedDoc], query: &[f32], k: usize) -> Vec<SearchHit> {
+pub fn top_k(
+    vectors: &[Vec<f32>],
+    docs: &[CachedDoc],
+    query: &[f32],
+    wanted: std::num::NonZeroUsize,
+) -> Vec<SearchHit> {
+    let k = wanted.get();
     let mut scored: Vec<(f32, usize)> = vectors
         .par_iter()
         .enumerate()
@@ -58,32 +59,5 @@ fn dot(a: &[f32], b: &[f32]) -> f32 {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn cached(sym: &str) -> CachedDoc {
-        CachedDoc {
-            key: 0,
-            file: "m.py".to_string(),
-            line: 1,
-            symbol_path: sym.to_string(),
-            kind: DocKind::Docstring,
-            text: sym.to_string(),
-        }
-    }
-
-    /// Ranking orders by descending dot product and respects `k`.
-    #[test]
-    fn ranks_by_similarity_and_caps_k() {
-        let docs = vec![cached("a"), cached("b"), cached("c")];
-        let vectors = vec![
-            vec![1.0, 0.0], // a: orthogonal to query
-            vec![0.0, 1.0], // b: aligned with query
-            vec![0.7, 0.7], // c: partial
-        ];
-        let hits = top_k(&vectors, &docs, &[0.0, 1.0], 2);
-        assert_eq!(hits.len(), 2, "k caps the result count");
-        assert_eq!(hits[0].symbol_path, "b", "best match first");
-        assert!(hits[0].score >= hits[1].score, "scores are descending");
-    }
-}
+#[path = "search_tests.rs"]
+mod tests;

@@ -1,67 +1,53 @@
 //! The shared MCP scan pipeline.
-//!
-//! Both the `noze_sniff` tool (see [`super::handlers::scan_tool`]) and the
-//! `noze_gate` end-of-turn hook (see [`super::gate::gate`]) do the same
-//! two things after `analyze_path` (which already applies triaged
-//! suppressions and precision ranking):
-//!
-//! 1. drop scan-issues from the report (so they never leak to clients)
-//! 2. cap each pillar to its top-N findings (`max = 0` skips)
 
-use crate::report::AnalysisReport;
+use crate::report::{AnalysisReport, ScanStage};
 use anyhow::{Context, Result};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-pub(super) fn full(
-    path: &Path,
-    threshold: Option<usize>,
-    max: usize,
-) -> Result<(AnalysisReport, Value, Duration)> {
-    let start = Instant::now();
-    let (mut report, _module_files) = crate::analyze_path_in_service(path, threshold)
-        .with_context(|| format!("scanning {}", path.display()))?;
-    let snapshot = serde_json::to_value(&report).unwrap_or(Value::Null);
-    suppress_scan_issues(&mut report);
-    crate::noze::limit(&mut report, max);
-    Ok((report, snapshot, start.elapsed()))
+/// Which lines of the working tree a scan reports on.
+pub(super) enum Scope {
+    Full,
+    DiffVsHead,
+    Changed(crate::diff::ChangedLines),
 }
 
-pub(super) fn diff(
+pub(super) fn run(
     path: &Path,
     threshold: Option<usize>,
     max: usize,
+    scope: Scope,
 ) -> Result<(AnalysisReport, Value, Duration)> {
     let start = Instant::now();
-    let changed = crate::diff::git::changed_vs_head(path)
-        .with_context(|| format!("resolving working-tree diff for {}", path.display()))?;
+    let changed = match scope {
+        Scope::Full => None,
+        Scope::DiffVsHead => Some(
+            crate::diff::git::changed_vs_head(path)
+                .with_context(|| format!("resolving working-tree diff for {}", path.display()))?,
+        ),
+        Scope::Changed(changed) => Some(changed),
+    };
     let (mut report, module_files) = crate::analyze_path_in_service(path, threshold)
         .with_context(|| format!("scanning {}", path.display()))?;
     let snapshot = serde_json::to_value(&report).unwrap_or(Value::Null);
     suppress_scan_issues(&mut report);
-    finish_diff(&mut report, &changed, &module_files, max);
-    Ok((report, snapshot, start.elapsed()))
-}
-
-pub(super) fn diff_changed(
-    path: &Path,
-    threshold: Option<usize>,
-    max: usize,
-    changed: crate::diff::ChangedLines,
-) -> Result<(AnalysisReport, Value, Duration)> {
-    let start = Instant::now();
-    let (mut report, module_files) = crate::analyze_path_in_service(path, threshold)
-        .with_context(|| format!("scanning {}", path.display()))?;
-    let snapshot = serde_json::to_value(&report).unwrap_or(Value::Null);
-    suppress_scan_issues(&mut report);
-    finish_diff(&mut report, &changed, &module_files, max);
+    match changed {
+        Some(changed) => finish_diff(&mut report, &changed, &module_files, max),
+        None => {
+            report.refresh_totals();
+            crate::noze::limit(&mut report, max);
+        }
+    }
     Ok((report, snapshot, start.elapsed()))
 }
 
 fn suppress_scan_issues(report: &mut AnalysisReport) {
-    report.meta.issues.clear();
+    report
+        .meta
+        .issues
+        .retain(|issue| matches!(issue.stage, ScanStage::Analyze | ScanStage::Config));
     report.meta.files_skipped = 0;
 }
 
@@ -76,42 +62,5 @@ fn finish_diff(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::report::{ActionLevel, Severity, SmellFinding, SmellKind};
-
-    #[test]
-    fn diff_reports_git_errors_instead_of_returning_a_full_scan() {
-        let tmp = tempfile::tempdir().unwrap();
-        let err = diff(tmp.path(), None, 0).unwrap_err();
-        assert!(err.to_string().contains("resolving working-tree diff"));
-    }
-
-    #[test]
-    fn diff_keeps_changed_findings_beyond_the_full_report_limit() {
-        let file = PathBuf::from("changed.py");
-        let mut report = AnalysisReport::default();
-        for line in 1..=3 {
-            report.smells.push(SmellFinding {
-                action: ActionLevel::Warning,
-                kind: SmellKind::LongFunction,
-                message: String::new(),
-                file: file.clone(),
-                line,
-                end_line: line,
-                symbol: format!("f{line}"),
-                severity: Severity::Warning,
-                metric: 1,
-                threshold: 1,
-                reason: String::new(),
-            });
-        }
-        let mut changed = crate::diff::ChangedLines::default();
-        changed.add(&file, 3, 3);
-
-        finish_diff(&mut report, &changed, &HashMap::new(), 1);
-
-        assert_eq!(report.smells.len(), 1);
-        assert_eq!(report.smells[0].line, 3);
-    }
-}
+#[path = "scan_tests.rs"]
+mod tests;

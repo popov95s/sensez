@@ -1,12 +1,11 @@
-//! The analysis-report data model: one type per finding kind plus run-level
-//! metadata and scan diagnostics. Pure data used by analyzers, renderers, diff
-//! filtering, and metrics.
+//! The analysis-report data model.
 
 use crate::spine::ir::SymbolKind;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
+mod dead_code_advice;
 mod smell_kind;
 pub use smell_kind::SmellKind;
 
@@ -17,13 +16,11 @@ pub struct CycleFinding {
     pub modules: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub hint: Option<String>,
-    /// One import edge per module in the cycle (the "next hop"), with the
-    /// source file/line so each is clickable.
+    /// One representative closed loop through the cycle.
     pub edges: Vec<CycleEdge>,
 }
 
-/// An import that participates in a cycle: `from_module` imports `to_module` at
-/// `file:line`.
+/// An import that participates in a cycle.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CycleEdge {
     pub from_module: String,
@@ -32,14 +29,14 @@ pub struct CycleEdge {
     pub line: usize,
 }
 
-/// How likely a dead-code candidate is a true positive.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+/// How likely a dead-code candidate is a true positive, most likely first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum Confidence {
-    /// Nothing in the scan tree imports the module at all.
+    /// Reached from a root, and no importer asks for this symbol.
     High,
-    /// The module is imported, but never this symbol by name.
+    /// Unused, but evidence suggests hidden use or the module has no root (see `reason`).
     Medium,
-    /// A plain module import may hide use via attribute access.
+    /// Likely used where sensez cannot see.
     Low,
 }
 
@@ -55,7 +52,7 @@ pub struct DeadCodeFinding {
     /// 1-indexed source line; 0 is an internal "unknown/not applicable" sentinel.
     #[serde(skip_serializing_if = "line_is_unknown", default)]
     pub line: usize,
-    /// Diff-mode provenance (e.g. "added_unreferenced"); empty otherwise.
+    /// Why it is reported: "test_only", "unreachable_module", or diff-mode provenance.
     #[serde(skip_serializing_if = "String::is_empty", default)]
     pub reason: String,
 }
@@ -80,18 +77,59 @@ pub struct CloneOccurrence {
 }
 
 /// A set of locations sharing an identical structural-token run.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct CloneClass {
     pub action: ActionLevel,
     pub token_length: usize,
     pub occurrences: Vec<CloneOccurrence>,
-    /// Diff-mode guidance for an agent; empty in full scans.
+    /// Reader-facing summary and advice; diff mode appends why the change is responsible.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub hint: Option<String>,
+    #[serde(default)]
+    pub detector: CloneDetector,
+    /// Overlapping classes folded into this one.
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    pub absorbed: Vec<AbsorbedClone>,
 }
 
-/// How serious a smell finding is (drives ordering and rendering).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+impl CloneClass {
+    /// Keep the occurrences `keep` accepts; whether it is still a clone (two or more left).
+    pub fn keep_occurrences(&mut self, keep: impl Fn(&CloneOccurrence) -> bool) -> bool {
+        self.occurrences.retain(|occurrence| keep(occurrence));
+        self.occurrences.len() >= 2
+    }
+}
+
+/// Which duplication pass produced a clone class.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum CloneDetector {
+    #[default]
+    Structural,
+    NearMiss,
+    Semantic {
+        verdict: SemanticVerdict,
+    },
+    ClassShape,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SemanticVerdict {
+    EditedCopy,
+    SameIntentDifferentCode,
+}
+
+/// Evidence from a clone class folded into an overlapping one.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AbsorbedClone {
+    pub detector: CloneDetector,
+    pub token_length: usize,
+    pub copies: usize,
+}
+
+/// How serious a smell finding is (drives ordering and rendering), most serious first.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum Severity {
     Critical,
     #[default]
@@ -153,6 +191,9 @@ pub struct SmellFinding {
     pub line: usize,
     #[serde(skip)]
     pub(crate) end_line: usize,
+    /// Every offending line when the finding aggregates several hits.
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    pub lines: Vec<usize>,
     pub symbol: String,
     #[serde(skip)]
     pub severity: Severity,
@@ -160,6 +201,18 @@ pub struct SmellFinding {
     pub threshold: u32,
     #[serde(skip_serializing_if = "String::is_empty", default)]
     pub reason: String,
+}
+
+impl SmellFinding {
+    /// One `(start, end)` span per offending line, else the finding's own range.
+    pub(crate) fn spans(&self) -> impl Iterator<Item = (usize, usize)> + '_ {
+        let own = self
+            .lines
+            .is_empty()
+            .then(|| (self.line, self.end_line.max(self.line)));
+        own.into_iter()
+            .chain(self.lines.iter().map(|&line| (line, line)))
+    }
 }
 
 /// Whether a report covers the whole repo or is filtered to a change.
@@ -180,6 +233,7 @@ pub enum ScanStage {
     Diff,
     Parse,
     Graph,
+    Analyze,
 }
 
 impl std::fmt::Display for ScanStage {
@@ -190,6 +244,7 @@ impl std::fmt::Display for ScanStage {
             ScanStage::Diff => f.write_str("diff"),
             ScanStage::Parse => f.write_str("parse"),
             ScanStage::Graph => f.write_str("graph"),
+            ScanStage::Analyze => f.write_str("analyze"),
         }
     }
 }
@@ -210,7 +265,7 @@ pub struct ReportMeta {
     pub boundaries_configured: bool,
     pub internal_edges: usize,
     pub external_edges: usize,
-    #[serde(skip_serializing_if = "hide_scan_diagnostic_count", default)]
+    #[serde(skip_serializing_if = "is_zero", default)]
     pub files_skipped: usize,
     pub analyzed_files: usize,
     pub source_lines: usize,
@@ -219,11 +274,18 @@ pub struct ReportMeta {
     pub duplication_total: usize,
     pub boundaries_total: usize,
     pub smells_total: usize,
+    #[serde(skip_serializing_if = "SkipCounts::is_empty", default)]
+    pub duplication_skipped: SkipCounts,
+    #[serde(skip_serializing_if = "SkipCounts::is_empty", default)]
+    pub smells_skipped: SkipCounts,
     #[serde(skip_serializing_if = "BTreeMap::is_empty", default)]
     pub smell_totals: BTreeMap<String, usize>,
     #[serde(skip_serializing_if = "Vec::is_empty", default)]
     pub unmatched_boundary_rules: Vec<String>,
-    #[serde(skip_serializing_if = "hide_scan_diagnostics", default)]
+    /// Pillars this run left out on request; their totals are 0 by filter.
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    pub filtered_pillars: Vec<Pillar>,
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
     pub issues: Vec<ScanIssue>,
     #[serde(skip)]
     pub glossary: Vec<GlossaryEntry>,
@@ -238,20 +300,17 @@ pub struct GlossaryEntry {
 }
 
 mod analysis;
+mod limit;
+mod pillar;
+mod skip_counts;
 pub use analysis::AnalysisReport;
+pub use limit::{limit, LimitPolicy, SmellCap};
+pub use pillar::Pillar;
+pub use skip_counts::SkipCounts;
 fn line_is_unknown(value: &usize) -> bool {
     *value == 0
 }
 
-fn hide_scan_diagnostic_count(value: &usize) -> bool {
-    *value == 0 || !scan_diagnostics_enabled()
-}
-
-fn hide_scan_diagnostics(value: &[ScanIssue]) -> bool {
-    value.is_empty() || !scan_diagnostics_enabled()
-}
-
-pub fn scan_diagnostics_enabled() -> bool {
-    std::env::var_os("SENSEZ_SCAN_DIAGNOSTICS").is_some()
-        || std::env::var_os("SENSEZ_TIMING").is_some()
+fn is_zero(value: &usize) -> bool {
+    *value == 0
 }

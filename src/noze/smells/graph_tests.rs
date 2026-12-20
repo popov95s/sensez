@@ -1,21 +1,20 @@
+use super::test_support as fixture;
 use super::*;
+use crate::config::smells::SmellConfig;
 use crate::config::smells::Smells;
+use crate::noze::source_scope::SourceScope;
+use crate::report::{SmellFinding, SmellKind};
+use crate::spine::ir::FileId;
 use crate::spine::parser::parse_file;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 fn parsed(name: &str, body: &str) -> crate::spine::parser::ParsedFile {
-    let tmp = tempfile::tempdir().unwrap();
-    let path = tmp.path().join(format!("{name}.py"));
-    fs::write(&path, body).unwrap();
-    parse_file(&path, 0).unwrap()
+    fixture::parsed(&format!("{name}.py"), body)
 }
 
 fn local(name: &str, body: &str, cfg: &Smells) -> Vec<SmellFinding> {
-    let tmp = tempfile::tempdir().unwrap();
-    let path = tmp.path().join(format!("{name}.py"));
-    fs::write(&path, body).unwrap();
-    let file = parse_file(&path, 0).unwrap();
+    let file = fixture::parsed(&format!("{name}.py"), body);
     detect_local(&file, cfg)
 }
 
@@ -35,7 +34,6 @@ fn god_module_is_a_hub_not_an_entrypoint() {
     let tmp = tempfile::tempdir().unwrap();
     let dir = tmp.path().to_path_buf();
     write(&dir, "pkg/__init__.py", "");
-    // hub imports 4 leaves AND is imported by 4 dependents -> a real hub.
     write(
         &dir,
         "pkg/hub.py",
@@ -45,7 +43,6 @@ fn god_module_is_a_hub_not_an_entrypoint() {
         write(&dir, &format!("pkg/l{n}.py"), "a = 1\n");
         write(&dir, &format!("pkg/d{n}.py"), "from pkg.hub import x\n");
     }
-    // entry imports 8 modules but nobody imports it -> a composition root.
     write(
         &dir,
         "pkg/entry.py",
@@ -68,17 +65,19 @@ fn god_module_is_a_hub_not_an_entrypoint() {
     let parsed: Vec<_> = paths
         .iter()
         .enumerate()
-        .map(|(i, p)| parse_file(&dir.join(p), i as u32).unwrap())
+        .map(|(i, p)| parse_file(&dir.join(p), FileId::from_index(i)).unwrap())
         .collect();
     let graph = crate::spine::graph::build(&parsed, &[]);
-    // Raise the shotgun threshold so the hub is evaluated as a god module rather
-    // than being claimed first by the shotgun-hazard check.
     let cfg = Smells {
         god_module_fan: 8,
+        god_module_min_fan_in: 4,
+        god_module_min_fan_out: 4,
+        god_module_min_lines: 0,
+        god_module_min_units: 0,
         shotgun_blast_threshold: 100,
         ..Smells::default()
     };
-    let gm: Vec<String> = graphy::detect(&graph, &cfg.clone().into())
+    let gm: Vec<String> = graphy::detect(&graph, &parsed, &cfg.clone().into(), &|_| true)
         .into_iter()
         .filter(|s| s.kind == SmellKind::GodModule)
         .map(|s| s.symbol)
@@ -95,7 +94,6 @@ fn god_module_is_a_hub_not_an_entrypoint() {
 
 #[test]
 fn primitive_params_alone_are_not_a_smell() {
-    // Plain str/int/float params are idiomatic and must stay silent.
     let cfg = Smells::default();
     let body = "def f(a: str, b: int, c: float):\n    return a\n";
     assert!(local("po_off", body, &cfg).is_empty());
@@ -104,7 +102,6 @@ fn primitive_params_alone_are_not_a_smell() {
 #[test]
 fn linter_owned_smells_are_off_by_default() {
     let cfg = Smells::default();
-    // Many params, magic number, 6 returns — linter-owned, so silent here.
     let body = "def f(a, b, c, d, e, f, g):\n    x = 9999\n    if a: return 1\n    if b: return 2\n    if c: return 3\n    if d: return 4\n    if e: return 5\n    return x\n";
     let found = local("linter_off", body, &cfg);
     for kind in [
@@ -122,7 +119,7 @@ fn linter_owned_smells_are_off_by_default() {
 
 #[test]
 fn data_clumps_need_min_support() {
-    let cfg = Smells::default(); // min_fields = 4, min_occurrences = 3
+    let cfg = Smells::default();
     let sig = "(start, end, tz, fmt)";
     let two = format!("def a{sig}:\n    return 1\ndef b{sig}:\n    return 2\n");
     let pf = parsed("clump2", &two);
@@ -140,8 +137,7 @@ fn data_clumps_need_min_support() {
 
 #[test]
 fn data_clump_respects_min_fields_default() {
-    let cfg = Smells::default(); // min_fields = 4
-                                 // A recurring 3-field bundle must NOT trigger at the default minimum of 4.
+    let cfg = Smells::default();
     let body = "def a(x, y, z):\n    return 1\ndef b(x, y, z):\n    return 2\ndef c(x, y, z):\n    return 3\n";
     let pf = parsed("clump_3field", body);
     assert!(
@@ -163,7 +159,6 @@ fn shotgun_hazard_needs_blast_radius() {
     let dir = tmp.path().to_path_buf();
     let core = write(&dir, "pkg/core.py", "def helper():\n    return 1\n");
     let mut files = vec![core];
-    // Five distinct dependents import pkg.core -> blast = 5 >= threshold 4.
     for i in 0..5 {
         files.push(write(
             &dir,
@@ -175,11 +170,11 @@ fn shotgun_hazard_needs_blast_radius() {
     let parsed: Vec<_> = files
         .iter()
         .enumerate()
-        .map(|(i, p)| parse_file(p, i as u32).unwrap())
+        .map(|(i, p)| parse_file(p, FileId::from_index(i)).unwrap())
         .collect();
     let graph = crate::spine::graph::build(&parsed, &[]);
     let cfg = Smells::default();
-    let findings = graphy::detect(&graph, &cfg.clone().into());
+    let findings = graphy::detect(&graph, &parsed, &cfg.clone().into(), &|_| true);
     assert!(
         has(&findings, "shotgun_surgery_hazard"),
         "kinds: {:?}",
@@ -200,11 +195,11 @@ fn package_index_barrels_are_not_graph_hotspots() {
     let parsed: Vec<_> = files
         .iter()
         .enumerate()
-        .map(|(i, p)| parse_file(p, i as u32).unwrap())
+        .map(|(i, p)| parse_file(p, FileId::from_index(i)).unwrap())
         .collect();
     let graph = crate::spine::graph::build(&parsed, &[]);
     let cfg = Smells::default();
-    let findings = graphy::detect(&graph, &cfg.clone().into());
+    let findings = graphy::detect(&graph, &parsed, &cfg.clone().into(), &|_| true);
     assert!(
         findings
             .iter()
@@ -214,9 +209,7 @@ fn package_index_barrels_are_not_graph_hotspots() {
 }
 
 #[test]
-fn split_variable_flags_branch_bound_local_at_min_two() {
-    // The motivating case: one name bound in both arms of an if/else. At
-    // min_assigns = 2 this enforces single-binding locals.
+fn split_variable_counts_exclusive_arms_once() {
     let cfg = Smells {
         split_variable: true,
         split_variable_min_assigns: 2,
@@ -224,17 +217,16 @@ fn split_variable_flags_branch_bound_local_at_min_two() {
     };
     let body = "def f(x):\n    if x:\n        plan = make(x)\n    else:\n        plan = load()\n    return plan\n";
     let f = local("sv_branch", body, &cfg);
-    assert!(has(&f, "split_variable"), "kinds: {:?}", kinds(&f));
+    assert!(!has(&f, "split_variable"), "kinds: {:?}", kinds(&f));
 }
 
 #[test]
 fn split_variable_default_min_flags_double_assignment() {
-    // Default min_assigns is 2: enabling the smell catches branch-bound locals.
     let cfg = Smells {
         split_variable: true,
         ..Smells::default()
     };
-    let body = "def f(x):\n    if x:\n        plan = make(x)\n    else:\n        plan = load()\n    return plan\n";
+    let body = "def f(x):\n    plan = make(x)\n    if x:\n        plan = load()\n    return plan\n";
     assert!(has(&local("sv_default", body, &cfg), "split_variable"));
 }
 
@@ -256,7 +248,9 @@ fn disabled_pillar_is_silent() {
         ..Smells::default()
     };
     let pf = parsed("disabled", "def f(a,b,c,d,e,f,g):\n    return 1\n");
-    assert!(detect(&[pf], &CodebaseGraph::default(), &cfg.clone().into()).is_empty());
+    let cfg: SmellConfig = cfg.clone().into();
+    let scope = SourceScope::for_smells(&cfg);
+    assert!(detect(&[pf], &CodebaseGraph::default(), &cfg, &scope).is_empty());
 }
 
 use crate::spine::graph::CodebaseGraph;

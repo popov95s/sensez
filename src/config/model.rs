@@ -33,6 +33,8 @@ pub struct Cache {
 #[serde(default)]
 pub struct Duplication {
     pub exclude: Vec<String>,
+    pub include_tests: bool,
+    pub include_generated: bool,
     pub threshold: usize,
     pub max_gap: usize,
     pub near_miss: bool,
@@ -53,22 +55,33 @@ pub struct SemanticDuplication {
 #[derive(Debug, Clone, Hash, Serialize, Deserialize)]
 #[serde(default)]
 pub struct DeadCode {
-    pub entrypoints: Vec<String>,
+    /// Decorator (JS/TS: initializer callee) names that register a symbol, keeping it live.
+    #[serde(alias = "entrypoints")]
+    pub registration_decorators: Vec<String>,
     pub entrypoint_names: Vec<String>,
     pub entrypoint_bases: Vec<String>,
-    pub entry_points: Vec<String>,
+    /// File globs whose modules are reached outside the import graph.
+    #[serde(alias = "entry_points")]
+    pub entry_globs: Vec<String>,
+    pub test_sources: Vec<String>,
+    pub test_support: Vec<String>,
     #[serde(skip)]
     pub entry_modules: Vec<String>,
+    pub orphan_modules: bool,
+    /// Percent of a directory's modules with no importers that marks it as runtime-loaded.
+    pub unimported_dir_share: u8,
     pub unused_imports: bool,
     pub unused_methods: bool,
     pub unused_properties: bool,
     pub unused_variables: bool,
 }
 
-#[derive(Debug, Clone, Default, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Hash, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Cycles {
     pub exclude: Vec<String>,
+    /// Also report cycles closed only by type-level imports (at `info`).
+    pub include_type_only: bool,
 }
 
 #[derive(Debug, Clone, Default, Hash, Serialize, Deserialize)]
@@ -115,23 +128,26 @@ impl Default for Config {
             roots: Vec::new(),
             exclude: Vec::new(),
             duplication: Duplication {
-                exclude: super::BASELINE_EXCLUDE
-                    .iter()
-                    .map(|s| s.to_string())
-                    .collect(),
+                exclude: Vec::new(),
+                include_tests: false,
+                include_generated: false,
                 threshold: 50,
-                max_gap: 10,
+                max_gap: 25,
                 near_miss: false,
                 semantic: SemanticDuplication::default(),
                 class_name_duplicates: false,
                 class_property_overlap_min: 4,
             },
             dead_code: DeadCode {
-                entrypoints: Vec::new(),
+                registration_decorators: Vec::new(),
                 entrypoint_names: Vec::new(),
                 entrypoint_bases: Vec::new(),
-                entry_points: Vec::new(),
+                entry_globs: Vec::new(),
+                test_sources: Vec::new(),
+                test_support: Vec::new(),
                 entry_modules: Vec::new(),
+                orphan_modules: true,
+                unimported_dir_share: 50,
                 unused_imports: false,
                 unused_methods: false,
                 unused_properties: false,
@@ -160,9 +176,9 @@ impl Default for SemanticDuplication {
     fn default() -> Self {
         SemanticDuplication {
             enabled: false,
-            min_shape_score: 82,
+            min_shape_score: 30,
             comment_boost_score: 85,
-            comment_required: true,
+            comment_required: false,
         }
     }
 }
@@ -170,6 +186,15 @@ impl Default for SemanticDuplication {
 impl Default for DeadCode {
     fn default() -> Self {
         Config::default().dead_code
+    }
+}
+
+impl Default for Cycles {
+    fn default() -> Self {
+        Cycles {
+            exclude: Vec::new(),
+            include_type_only: true,
+        }
     }
 }
 

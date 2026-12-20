@@ -1,14 +1,15 @@
 //! Tool-call handlers for the MCP surface.
 
-use anyhow::Context;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::path::Path;
-use std::process::Command;
 #[cfg(feature = "eyez")]
 use std::time::Instant;
 
 pub(super) type ToolResult = Result<Value, (i64, String)>;
+
+/// JSON-RPC error code for invalid method parameters.
+pub(super) const INVALID_PARAMS: i64 = -32602;
 
 pub(super) fn call(name: &str, args: &Value) -> ToolResult {
     match name {
@@ -20,14 +21,14 @@ pub(super) fn call(name: &str, args: &Value) -> ToolResult {
         "noze_explain" | "explain" => explain(args),
         "brainz_triage" | "triage_finding" => triage_finding(args),
         "brainz_report" | "usage_report" => usage_report(args),
-        other => Err((-32602, format!("unknown tool: {other}"))),
+        other => Err((INVALID_PARAMS, format!("unknown tool: {other}"))),
     }
 }
 
 pub(super) fn required_str<'a>(args: &'a Value, key: &str) -> Result<&'a str, (i64, String)> {
     args.get(key)
         .and_then(Value::as_str)
-        .ok_or((-32602, format!("missing '{key}' argument")))
+        .ok_or_else(|| (INVALID_PARAMS, format!("missing '{key}' argument")))
 }
 
 pub(super) fn text_result(text: String, is_error: bool) -> Value {
@@ -35,67 +36,26 @@ pub(super) fn text_result(text: String, is_error: bool) -> Value {
 }
 
 fn configuration_summary(args: &Value) -> ToolResult {
-    let path = required_str(args, "path")?;
-    match run_summary_command(path) {
+    let path = Path::new(required_str(args, "path")?);
+    let scope = if args.get("diff").and_then(Value::as_bool).unwrap_or(false) {
+        super::scan::Scope::DiffVsHead
+    } else {
+        super::scan::Scope::Full
+    };
+    let summary =
+        super::scan::run(path, None, 0, scope).and_then(|(report, _snapshot, _elapsed)| {
+            let (config, _issues) = crate::config::model::Config::load_for_scan(path);
+            crate::config_summary::render(path, &report, &config)
+        });
+    match summary {
         Ok(text) => Ok(text_result(text, false)),
         Err(err) => Ok(text_result(format!("{err:#}"), true)),
     }
 }
 
-fn run_summary_command(path: &str) -> anyhow::Result<String> {
-    use std::process::Stdio;
-    use std::time::Duration;
-    use wait_timeout::ChildExt;
-
-    const SUMMARY_TIMEOUT: Duration = Duration::from_secs(60);
-
-    let exe = std::env::current_exe().context("resolving current executable")?;
-    let mut child = Command::new(exe)
-        .args(["noze", path, "--summary"])
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .context("running `sensez noze --summary`")?;
-    let stdout_pipe = child.stdout.take().context("capturing summary stdout")?;
-    let stderr_pipe = child.stderr.take().context("capturing summary stderr")?;
-    let out_reader = read_to_end(stdout_pipe);
-    let err_reader = read_to_end(stderr_pipe);
-
-    match child
-        .wait_timeout(SUMMARY_TIMEOUT)
-        .context("waiting for summary")?
-    {
-        Some(status) => {
-            let stdout = out_reader.join().unwrap_or_default();
-            let stderr = err_reader.join().unwrap_or_default();
-            if !status.success() {
-                anyhow::bail!("summary command failed: {stderr}");
-            }
-            String::from_utf8(stdout.into_bytes())
-                .map_err(|_| anyhow::anyhow!("summary command emitted non-UTF-8 output"))
-        }
-        None => {
-            let _ = child.kill();
-            let _ = child.wait();
-            anyhow::bail!(
-                "summary command timed out after {}s",
-                SUMMARY_TIMEOUT.as_secs()
-            )
-        }
-    }
-}
-
-fn read_to_end<R: std::io::Read + Send + 'static>(mut pipe: R) -> std::thread::JoinHandle<String> {
-    std::thread::spawn(move || {
-        let mut buf = String::new();
-        let _ = pipe.read_to_string(&mut buf);
-        buf
-    })
-}
-
 fn scan_tool(args: &Value) -> ToolResult {
     let scan_args: ScanArgs = serde_json::from_value(args.clone())
-        .map_err(|e| (-32602, format!("invalid arguments: {e}")))?;
+        .map_err(|e| (INVALID_PARAMS, format!("invalid arguments: {e}")))?;
 
     match run_scan(Path::new(&scan_args.path), &scan_args) {
         Ok((text, _snapshot)) => {
@@ -110,45 +70,38 @@ fn scan_tool(args: &Value) -> ToolResult {
 }
 
 #[derive(Debug, Deserialize)]
-#[serde(default)]
 struct ScanArgs {
     /// Repository path to scan.
     path: String,
     /// Override the duplication token threshold for this scan.
+    #[serde(default)]
     threshold: Option<usize>,
     /// Per-pillar cap on returned findings (`0` = no cap).
+    #[serde(default)]
     limit: usize,
-    /// Scope the scan to the diff vs. HEAD (`true` is the agent-friendly
-    /// default; pass `false` for a full scan).
+    /// Scope the scan to the diff vs. HEAD.
+    #[serde(default = "default_true")]
     diff: bool,
-    /// `false` for a shape-only call (e.g. an agent-facing limited
-    /// preview) that should not record into brainz.
+    /// `false` skips recording into brainz.
+    #[serde(default = "default_true")]
     record: bool,
 }
 
-impl Default for ScanArgs {
-    fn default() -> Self {
-        Self {
-            path: String::new(),
-            threshold: None,
-            limit: 0,
-            diff: true,
-            record: true,
-        }
-    }
+fn default_true() -> bool {
+    true
 }
 
 fn run_scan(path: &Path, args: &ScanArgs) -> anyhow::Result<(String, Value)> {
-    // Scan first; the caller decides whether to record. Keeps the scan
-    // pipeline independent of the metrics layer.
-    let (report, snapshot, elapsed) = if args.diff {
-        super::scan::diff(path, args.threshold, args.limit)?
+    let scope = if args.diff {
+        super::scan::Scope::DiffVsHead
     } else {
-        super::scan::full(path, args.threshold, args.limit)?
+        super::scan::Scope::Full
     };
+    let (report, snapshot, elapsed) = super::scan::run(path, args.threshold, args.limit, scope)?;
     if args.record {
         crate::brainz::record_scan(
             path,
+            crate::diff::git::current_branch(path).as_deref(),
             &snapshot,
             elapsed,
             args.threshold,
@@ -163,7 +116,7 @@ fn run_scan(path: &Path, args: &ScanArgs) -> anyhow::Result<(String, Value)> {
 fn search_docs(args: &Value) -> ToolResult {
     let path = required_str(args, "path")?;
     let query = required_str(args, "query")?;
-    let top_k = args.get("top_k").and_then(Value::as_u64).unwrap_or(10) as usize;
+    let top_k = top_k_arg(args)?;
 
     let start = Instant::now();
     let result = crate::eyez::Index::open(Path::new(path)).map(|index| {
@@ -195,11 +148,37 @@ fn search_docs(args: &Value) -> ToolResult {
     }
 }
 
+#[cfg(feature = "eyez")]
+fn top_k_arg(args: &Value) -> Result<std::num::NonZeroUsize, (i64, String)> {
+    let Some(value) = args.get("top_k") else {
+        return Ok(crate::eyez::DEFAULT_TOP_K);
+    };
+    value
+        .as_u64()
+        .and_then(|k| usize::try_from(k).ok())
+        .and_then(std::num::NonZeroUsize::new)
+        .ok_or_else(|| {
+            (
+                INVALID_PARAMS,
+                "'top_k' must be a positive integer".to_string(),
+            )
+        })
+}
+
 fn explain(args: &Value) -> ToolResult {
     let entries = match args.get("term").and_then(Value::as_str) {
         Some(term) => match crate::noze::glossary::lookup(term) {
             Some(entry) => vec![entry],
-            None => return Err((-32602, format!("unknown term '{term}' (omit to list all)"))),
+            None => {
+                let known: Vec<String> = crate::noze::glossary::all()
+                    .into_iter()
+                    .map(|entry| entry.term)
+                    .collect();
+                return Ok(text_result(
+                    format!("unknown term '{term}'. Known: {}", known.join(", ")),
+                    true,
+                ));
+            }
         },
         None => crate::noze::glossary::all(),
     };
@@ -213,6 +192,13 @@ fn triage_finding(args: &Value) -> ToolResult {
     let pattern = required_str(args, "match")?;
     let verdict = required_str(args, "verdict")?;
     let note = args.get("note").and_then(Value::as_str).map(str::to_string);
+    let Some(pillar) = crate::report::Pillar::from_name(pillar) else {
+        return Ok(text_result(format!("unknown pillar '{pillar}'"), true));
+    };
+    let Some(verdict) = crate::brainz::TriageVerdict::from_name(verdict) else {
+        let accepted = crate::brainz::VERDICTS.join(" | ");
+        return Ok(text_result(format!("verdict must be {accepted}"), true));
+    };
     match crate::brainz::triage_finding(Path::new(path), pillar, pattern, verdict, note) {
         Ok(labels) => Ok(text_result(
             format!("marked {verdict}: {}", labels.join(" | ")),
@@ -233,3 +219,6 @@ fn usage_report(args: &Value) -> ToolResult {
 #[cfg(test)]
 #[path = "handlers_tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "handlers_triage_tests.rs"]
+mod triage_tests;

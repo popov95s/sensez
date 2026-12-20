@@ -1,10 +1,4 @@
 //! On-disk eyez cache (bincode) with a content-hash delta.
-//!
-//! Correctness rests on a per-doc content key — `hash(symbol_path, kind, text)` —
-//! NOT on mtime and NOT on a tree structure. On refresh, any doc whose key is
-//! already cached keeps its vector; only genuinely new/changed docs are embedded;
-//! docs that disappeared are dropped. So a docstring edit re-embeds exactly that
-//! one symbol, and untouched docs are never recomputed.
 
 use super::embed::Embedder;
 use super::extract::Doc;
@@ -89,28 +83,24 @@ pub(crate) fn remove_file(root: &Path, rel: &str) -> Result<()> {
 }
 
 impl SystemCache {
-    /// Diff `docs` against the cache by content key and embed only the misses.
-    pub fn refresh(&mut self, docs: &[Doc], embedder: &Embedder) -> Result<()> {
+    /// Diff `docs` under `root` against the cache by content key and embed only the misses.
+    pub fn refresh(&mut self, docs: &[Doc], root: &Path, embedder: &Embedder) -> Result<()> {
+        let key = |doc: &Doc| key(doc, root);
         if self.model_id != embedder.model_id() {
             self.docs.clear();
             self.vectors.clear();
             self.model_id = embedder.model_id().to_string();
         }
 
-        // Cached key -> vector. Both sides are rebuilt below, so the old
-        // entries are MOVED out, never cloned (vectors can be MBs in total).
         let mut have: HashMap<u64, Vec<f32>> = std::mem::take(&mut self.docs)
             .into_iter()
             .map(|d| d.key)
             .zip(std::mem::take(&mut self.vectors))
             .collect();
 
-        // Desired docs, de-duplicated by key (identical doc text under the same
-        // symbol/kind collapses to one entry).
         let mut seen: HashSet<u64> = HashSet::new();
         let wanted: Vec<&Doc> = docs.iter().filter(|d| seen.insert(key(d))).collect();
 
-        // Embed the cache misses in one batch.
         let missing: Vec<&Doc> = wanted
             .iter()
             .copied()
@@ -129,12 +119,10 @@ impl SystemCache {
             have.insert(key(d), vector);
         }
 
-        // Rebuild aligned docs+vectors for exactly the wanted set (drops stale).
         let mut new_docs = Vec::with_capacity(wanted.len());
         let mut new_vecs = Vec::with_capacity(wanted.len());
         for d in &wanted {
             let k = key(d);
-            // `wanted` is key-deduplicated, so each vector is taken exactly once.
             if let Some(vector) = have.remove(&k) {
                 new_docs.push(CachedDoc {
                     key: k,
@@ -167,16 +155,18 @@ pub(super) fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
     std::fs::rename(&tmp, path).with_context(|| format!("replacing {}", path.display()))
 }
 
-/// Content+identity key: changes whenever the file, symbol path, kind, or text
-/// changes. Including the file keeps identical docs in different files as
-/// distinct results (and only re-embeds a doc whose *text* actually changed —
-/// the line moving within a file does not change the key).
-pub fn key(d: &Doc) -> u64 {
-    fingerprint(d).hash
+/// Content+identity key from the root-relative file, symbol path, kind and text.
+pub fn key(d: &Doc, root: &Path) -> u64 {
+    fingerprint(d, root).hash
 }
 
-pub fn fingerprint(d: &Doc) -> DocFingerprint {
-    let file = d.file.to_string_lossy().into_owned();
+pub fn fingerprint(d: &Doc, root: &Path) -> DocFingerprint {
+    let file = d
+        .file
+        .strip_prefix(root)
+        .unwrap_or(&d.file)
+        .to_string_lossy()
+        .into_owned();
     let class = match d.kind {
         DocKind::Comment => Class::Comment,
         DocKind::Docstring => Class::Docstring,
@@ -197,56 +187,5 @@ pub fn fingerprint(d: &Doc) -> DocFingerprint {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn doc(sym: &str, text: &str) -> Doc {
-        Doc {
-            file: std::path::PathBuf::from("m.py"),
-            line: 1,
-            symbol_path: sym.to_string(),
-            kind: DocKind::Docstring,
-            text: text.to_string(),
-        }
-    }
-
-    fn cache_with_doc() -> SystemCache {
-        SystemCache {
-            model_id: "old-model".to_string(),
-            docs: vec![CachedDoc {
-                key: 1,
-                file: "m.py".to_string(),
-                line: 1,
-                symbol_path: "m::f".to_string(),
-                kind: DocKind::Docstring,
-                text: "Add one.".to_string(),
-            }],
-            vectors: vec![vec![1.0]],
-        }
-    }
-
-    /// A changed key (edited text) is a cache miss; an unchanged key is reused.
-    #[test]
-    fn key_changes_only_on_content_change() {
-        let a = doc("m::f", "Add one.");
-        let same = doc("m::f", "Add one.");
-        let edited = doc("m::f", "Add two.");
-        let moved = doc("m::g", "Add one.");
-        assert_eq!(key(&a), key(&same));
-        assert_ne!(key(&a), key(&edited), "text edit must change the key");
-        assert_ne!(key(&a), key(&moved), "symbol move must change the key");
-    }
-
-    #[test]
-    fn model_change_requires_reindex() {
-        let mut cache = cache_with_doc();
-        if cache.model_id != crate::eyez::embed::MODEL_ID {
-            cache.docs.clear();
-            cache.vectors.clear();
-            cache.model_id = crate::eyez::embed::MODEL_ID.to_string();
-        }
-        assert!(cache.docs.is_empty());
-        assert!(cache.vectors.is_empty());
-        assert_eq!(cache.model_id, crate::eyez::embed::MODEL_ID);
-    }
-}
+#[path = "cache_tests.rs"]
+mod tests;

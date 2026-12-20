@@ -5,400 +5,16 @@
       "action": "info",
       "edges": [
         {
-          "file": "<zod>/packages/zod/src/v4/core/core.ts",
-          "from_module": "src/v4/core/core",
-          "line": 3,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/core/regexes.ts",
-          "from_module": "src/v4/core/regexes",
-          "line": 1,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/core/checks.ts",
-          "from_module": "src/v4/core/checks",
-          "line": 7,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/core/errors.ts",
-          "from_module": "src/v4/core/errors",
-          "line": 5,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/core/util.ts",
-          "from_module": "src/v4/core/util",
-          "line": 5,
-          "to_module": "src/v4/core/schemas"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/core/parse.ts",
-          "from_module": "src/v4/core/parse",
-          "line": 4,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/core/registries.ts",
-          "from_module": "src/v4/core/registries",
-          "line": 2,
-          "to_module": "src/v4/core/schemas"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/core/api.ts",
-          "from_module": "src/v4/core/api",
-          "line": 6,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/core/schemas.ts",
-          "from_module": "src/v4/core/schemas",
-          "line": 322,
-          "to_module": "src/v4/core/util"
+          "file": "<zod>/packages/zod/src/v4/core/index.ts",
+          "from_module": "src/v4/core",
+          "line": 13,
+          "to_module": "src/v4/core/to-json-schema"
         },
         {
           "file": "<zod>/packages/zod/src/v4/core/to-json-schema.ts",
           "from_module": "src/v4/core/to-json-schema",
-          "line": 4,
-          "to_module": "src/v4/core/schemas"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/core/json-schema-processors.ts",
-          "from_module": "src/v4/core/json-schema-processors",
-          "line": 15,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/core/json-schema-generator.ts",
-          "from_module": "src/v4/core/json-schema-generator",
-          "line": 5,
-          "to_module": "src/v4/core/to-json-schema"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/locales/yo.ts",
-          "from_module": "src/v4/locales/yo",
-          "line": 3,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/locales/zh-TW.ts",
-          "from_module": "src/v4/locales/zh-TW",
-          "line": 3,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/locales/zh-CN.ts",
-          "from_module": "src/v4/locales/zh-CN",
-          "line": 3,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/locales/vi.ts",
-          "from_module": "src/v4/locales/vi",
-          "line": 3,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/locales/uz.ts",
-          "from_module": "src/v4/locales/uz",
-          "line": 3,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/locales/ur.ts",
-          "from_module": "src/v4/locales/ur",
-          "line": 3,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/locales/uk.ts",
-          "from_module": "src/v4/locales/uk",
-          "line": 3,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/locales/ua.ts",
-          "from_module": "src/v4/locales/ua",
-          "line": 2,
-          "to_module": "src/v4/locales/uk"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/locales/tr.ts",
-          "from_module": "src/v4/locales/tr",
-          "line": 3,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/locales/th.ts",
-          "from_module": "src/v4/locales/th",
-          "line": 3,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/locales/ta.ts",
-          "from_module": "src/v4/locales/ta",
-          "line": 3,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/locales/sv.ts",
-          "from_module": "src/v4/locales/sv",
-          "line": 3,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/locales/sl.ts",
-          "from_module": "src/v4/locales/sl",
-          "line": 3,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/locales/ru.ts",
-          "from_module": "src/v4/locales/ru",
-          "line": 3,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/locales/ro.ts",
-          "from_module": "src/v4/locales/ro",
-          "line": 3,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/locales/pt.ts",
-          "from_module": "src/v4/locales/pt",
-          "line": 3,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/locales/pl.ts",
-          "from_module": "src/v4/locales/pl",
-          "line": 3,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/locales/ps.ts",
-          "from_module": "src/v4/locales/ps",
-          "line": 3,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/locales/ota.ts",
-          "from_module": "src/v4/locales/ota",
-          "line": 3,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/locales/no.ts",
-          "from_module": "src/v4/locales/no",
-          "line": 3,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/locales/nl.ts",
-          "from_module": "src/v4/locales/nl",
-          "line": 3,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/locales/ms.ts",
-          "from_module": "src/v4/locales/ms",
-          "line": 3,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/locales/mk.ts",
-          "from_module": "src/v4/locales/mk",
-          "line": 3,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/locales/lt.ts",
-          "from_module": "src/v4/locales/lt",
-          "line": 3,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/locales/ko.ts",
-          "from_module": "src/v4/locales/ko",
-          "line": 3,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/locales/km.ts",
-          "from_module": "src/v4/locales/km",
-          "line": 3,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/locales/kh.ts",
-          "from_module": "src/v4/locales/kh",
-          "line": 2,
-          "to_module": "src/v4/locales/km"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/locales/ka.ts",
-          "from_module": "src/v4/locales/ka",
-          "line": 3,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/locales/ja.ts",
-          "from_module": "src/v4/locales/ja",
-          "line": 3,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/locales/it.ts",
-          "from_module": "src/v4/locales/it",
-          "line": 3,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/locales/is.ts",
-          "from_module": "src/v4/locales/is",
-          "line": 3,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/locales/id.ts",
-          "from_module": "src/v4/locales/id",
-          "line": 3,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/locales/hy.ts",
-          "from_module": "src/v4/locales/hy",
-          "line": 3,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/locales/hu.ts",
-          "from_module": "src/v4/locales/hu",
-          "line": 3,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/locales/hr.ts",
-          "from_module": "src/v4/locales/hr",
-          "line": 3,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/locales/he.ts",
-          "from_module": "src/v4/locales/he",
-          "line": 3,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/locales/fr-CA.ts",
-          "from_module": "src/v4/locales/fr-CA",
-          "line": 3,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/locales/fr.ts",
-          "from_module": "src/v4/locales/fr",
-          "line": 3,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/locales/fi.ts",
-          "from_module": "src/v4/locales/fi",
-          "line": 3,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/locales/fa.ts",
-          "from_module": "src/v4/locales/fa",
-          "line": 3,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/locales/es.ts",
-          "from_module": "src/v4/locales/es",
-          "line": 3,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/locales/eo.ts",
-          "from_module": "src/v4/locales/eo",
-          "line": 3,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/locales/en.ts",
-          "from_module": "src/v4/locales/en",
-          "line": 3,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/locales/el.ts",
-          "from_module": "src/v4/locales/el",
-          "line": 3,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/locales/de.ts",
-          "from_module": "src/v4/locales/de",
-          "line": 3,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/locales/da.ts",
-          "from_module": "src/v4/locales/da",
-          "line": 3,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/locales/cs.ts",
-          "from_module": "src/v4/locales/cs",
-          "line": 3,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/locales/ca.ts",
-          "from_module": "src/v4/locales/ca",
-          "line": 3,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/locales/bg.ts",
-          "from_module": "src/v4/locales/bg",
-          "line": 3,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/locales/be.ts",
-          "from_module": "src/v4/locales/be",
-          "line": 3,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/locales/az.ts",
-          "from_module": "src/v4/locales/az",
-          "line": 3,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/locales/ar.ts",
-          "from_module": "src/v4/locales/ar",
-          "line": 3,
-          "to_module": "src/v4/core/util"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/locales/index.ts",
-          "from_module": "src/v4/locales",
-          "line": 52,
-          "to_module": "src/v4/locales/yo"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v4/core/index.ts",
-          "from_module": "src/v4/core",
-          "line": 15,
-          "to_module": "src/v4/core/json-schema-generator"
+          "line": 1,
+          "to_module": "src/v4/core"
         }
       ],
       "hint": "type-only cycle: may indicate type coupling and dependent abstractions",
@@ -475,46 +91,16 @@
       "action": "info",
       "edges": [
         {
-          "file": "<zod>/packages/zod/src/v3/helpers/partialUtil.ts",
-          "from_module": "src/v3/helpers/partialUtil",
-          "line": 1,
-          "to_module": "src/v3/types"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v3/locales/en.ts",
-          "from_module": "src/v3/locales/en",
-          "line": 1,
-          "to_module": "src/v3/ZodError"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v3/errors.ts",
-          "from_module": "src/v3/errors",
+          "file": "<zod>/packages/zod/src/v3/index.ts",
+          "from_module": "src/v3",
           "line": 2,
-          "to_module": "src/v3/locales/en"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v3/helpers/parseUtil.ts",
-          "from_module": "src/v3/helpers/parseUtil",
-          "line": 3,
-          "to_module": "src/v3/locales/en"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v3/types.ts",
-          "from_module": "src/v3/types",
-          "line": 32,
-          "to_module": "src/v3/helpers/partialUtil"
+          "to_module": "src/v3/external"
         },
         {
           "file": "<zod>/packages/zod/src/v3/external.ts",
           "from_module": "src/v3/external",
           "line": 6,
           "to_module": "src/v3/ZodError"
-        },
-        {
-          "file": "<zod>/packages/zod/src/v3/index.ts",
-          "from_module": "src/v3",
-          "line": 2,
-          "to_module": "src/v3/external"
         },
         {
           "file": "<zod>/packages/zod/src/v3/ZodError.ts",
@@ -549,144 +135,272 @@
   ],
   "duplication": [
     {
-      "action": "advisory",
-      "occurrences": [
+      "absorbed": [
         {
-          "end_row": 1494,
-          "file": "<zod>/packages/zod/src/v3/types.ts",
-          "start_row": 1459
+          "copies": 2,
+          "detector": {
+            "kind": "near_miss"
+          },
+          "token_length": 327
         },
         {
-          "end_row": 1746,
-          "file": "<zod>/packages/zod/src/v3/types.ts",
-          "start_row": 1711
+          "copies": 2,
+          "detector": {
+            "kind": "near_miss"
+          },
+          "token_length": 325
+        },
+        {
+          "copies": 2,
+          "detector": {
+            "kind": "near_miss"
+          },
+          "token_length": 321
         }
       ],
-      "token_length": 79
-    },
-    {
       "action": "advisory",
+      "detector": {
+        "kind": "near_miss"
+      },
+      "hint": "consistent-rename clone: 225\u2013327 tokens, 11 copies \u2014 extract a shared helper (+3 overlapping clones)",
       "occurrences": [
         {
-          "end_row": 43,
-          "file": "<zod>/packages/bench/ipv4-regex.ts",
-          "start_row": 18
+          "end_row": 104,
+          "file": "<zod>/packages/zod/src/v4/locales/az.ts",
+          "start_row": 56
         },
         {
-          "end_row": 45,
-          "file": "<zod>/packages/zod/src/v3/benchmarks/ipv4.ts",
-          "start_row": 20
-        }
-      ],
-      "token_length": 72
-    },
-    {
-      "action": "advisory",
-      "occurrences": [
-        {
-          "end_row": 49,
-          "file": "<zod>/packages/bench/datetime-regex.ts",
-          "start_row": 16
+          "end_row": 110,
+          "file": "<zod>/packages/zod/src/v4/locales/de.ts",
+          "start_row": 5
         },
         {
-          "end_row": 49,
-          "file": "<zod>/packages/zod/src/v3/benchmarks/datetime.ts",
-          "start_row": 16
-        }
-      ],
-      "token_length": 122
-    },
-    {
-      "action": "advisory",
-      "occurrences": [
-        {
-          "end_row": 79,
-          "file": "<zod>/packages/zod/src/v3/benchmarks/discriminatedUnion.ts",
-          "start_row": 8
+          "end_row": 111,
+          "file": "<zod>/packages/zod/src/v4/locales/hu.ts",
+          "start_row": 5
         },
         {
-          "end_row": 79,
-          "file": "<zod>/packages/zod/src/v3/benchmarks/union.ts",
-          "start_row": 8
-        }
-      ],
-      "token_length": 166
-    },
-    {
-      "action": "advisory",
-      "occurrences": [
-        {
-          "end_row": 89,
-          "file": "<zod>/packages/bench/object-moltar-jitless.ts",
-          "start_row": 14
+          "end_row": 109,
+          "file": "<zod>/packages/zod/src/v4/locales/id.ts",
+          "start_row": 5
         },
         {
-          "end_row": 81,
-          "file": "<zod>/packages/bench/object-moltar.ts",
-          "start_row": 6
+          "end_row": 111,
+          "file": "<zod>/packages/zod/src/v4/locales/mk.ts",
+          "start_row": 58
+        },
+        {
+          "end_row": 109,
+          "file": "<zod>/packages/zod/src/v4/locales/no.ts",
+          "start_row": 58
+        },
+        {
+          "end_row": 111,
+          "file": "<zod>/packages/zod/src/v4/locales/ota.ts",
+          "start_row": 5
+        },
+        {
+          "end_row": 111,
+          "file": "<zod>/packages/zod/src/v4/locales/ta.ts",
+          "start_row": 59
+        },
+        {
+          "end_row": 104,
+          "file": "<zod>/packages/zod/src/v4/locales/tr.ts",
+          "start_row": 56
+        },
+        {
+          "end_row": 113,
+          "file": "<zod>/packages/zod/src/v4/locales/ur.ts",
+          "start_row": 5
+        },
+        {
+          "end_row": 109,
+          "file": "<zod>/packages/zod/src/v4/locales/zh-TW.ts",
+          "start_row": 5
         }
       ],
       "token_length": 225
+    },
+    {
+      "action": "advisory",
+      "detector": {
+        "kind": "near_miss"
+      },
+      "hint": "consistent-rename clone: 218 tokens, 2 copies \u2014 extract a shared helper",
+      "occurrences": [
+        {
+          "end_row": 112,
+          "file": "<zod>/packages/zod/src/v4/locales/th.ts",
+          "start_row": 59
+        },
+        {
+          "end_row": 109,
+          "file": "<zod>/packages/zod/src/v4/locales/zh-CN.ts",
+          "start_row": 59
+        }
+      ],
+      "token_length": 218
+    },
+    {
+      "action": "advisory",
+      "detector": {
+        "kind": "near_miss"
+      },
+      "hint": "consistent-rename clone: 222 tokens, 2 copies \u2014 extract a shared helper",
+      "occurrences": [
+        {
+          "end_row": 108,
+          "file": "<zod>/packages/zod/src/v4/locales/ms.ts",
+          "start_row": 57
+        },
+        {
+          "end_row": 110,
+          "file": "<zod>/packages/zod/src/v4/locales/vi.ts",
+          "start_row": 58
+        }
+      ],
+      "token_length": 222
+    },
+    {
+      "action": "advisory",
+      "detector": {
+        "kind": "near_miss"
+      },
+      "hint": "consistent-rename clone: 225 tokens, 3 copies \u2014 extract a shared helper",
+      "occurrences": [
+        {
+          "end_row": 119,
+          "file": "<zod>/packages/zod/src/v4/locales/fa.ts",
+          "start_row": 58
+        },
+        {
+          "end_row": 119,
+          "file": "<zod>/packages/zod/src/v4/locales/ps.ts",
+          "start_row": 58
+        },
+        {
+          "end_row": 111,
+          "file": "<zod>/packages/zod/src/v4/locales/sl.ts",
+          "start_row": 58
+        }
+      ],
+      "token_length": 225
+    },
+    {
+      "action": "advisory",
+      "detector": {
+        "kind": "near_miss"
+      },
+      "hint": "consistent-rename clone: 232 tokens, 3 copies \u2014 extract a shared helper",
+      "occurrences": [
+        {
+          "end_row": 109,
+          "file": "<zod>/packages/zod/src/v4/locales/ca.ts",
+          "start_row": 56
+        },
+        {
+          "end_row": 111,
+          "file": "<zod>/packages/zod/src/v4/locales/eo.ts",
+          "start_row": 59
+        },
+        {
+          "end_row": 109,
+          "file": "<zod>/packages/zod/src/v4/locales/pt.ts",
+          "start_row": 58
+        }
+      ],
+      "token_length": 232
     }
   ],
   "meta": {
-    "analyzed_files": 365,
+    "analyzed_files": 368,
     "boundaries_configured": false,
     "boundaries_total": 0,
     "cycles_total": 2,
     "dead_code_total": 1,
-    "duplication_total": 16,
-    "external_edges": 461,
-    "internal_edges": 521,
+    "duplication_skipped": {
+      "config_exclude": 0,
+      "generated": 0,
+      "tests": 171
+    },
+    "duplication_total": 27,
+    "external_edges": 458,
+    "internal_edges": 525,
     "mode": "full",
     "smell_totals": {
       "data_clump": 3,
       "divergent_change": 7,
-      "feature_envy": 7,
-      "god_module": 1,
-      "heavy_nested_function": 3,
+      "feature_envy": 5,
+      "fixture_echo_assertion": 7,
+      "heavy_nested_function": 13,
       "large_class": 2,
-      "loose_typing": 79,
-      "magic_string_default": 59,
+      "literal_membership": 4,
+      "loose_typing": 82,
+      "magic_string_default": 4,
       "message_chain": 1,
-      "mutated_parameter": 3,
+      "mutated_parameter": 2,
       "narrating_code": 3,
-      "nested_loop": 27,
+      "nested_loop": 26,
       "nested_ternary": 8,
-      "repeated_iteration": 3,
+      "repeated_iteration": 1,
       "shotgun_surgery_hazard": 3,
+      "sibling_helper_redefinition": 94,
+      "swallowed_error_sentinel": 1,
+      "type_escape_cast": 294,
       "unnecessary_nested_if": 13
     },
-    "smells_total": 222,
-    "source_lines": 71956
+    "smells_skipped": {
+      "config_exclude": 0,
+      "generated": 0,
+      "tests": 171
+    },
+    "smells_total": 573,
+    "source_lines": 72099
   },
   "smells": [
     {
       "action": "advisory",
-      "file": "<zod>/packages/bench/discriminated-union.ts",
-      "kind": "narrating_code",
-      "line": 104,
-      "message": "7 comment line(s), 54% of function (threshold 30%) \u2014 prefer clearer names or extracted helpers unless the comment explains why",
-      "metric": 54,
-      "symbol": "",
-      "threshold": 30
-    },
-    {
-      "action": "advisory",
       "file": "<zod>/packages/tsc/generate.ts",
       "kind": "narrating_code",
-      "line": 327,
-      "message": "12 comment line(s), 42% of function (threshold 30%) \u2014 prefer clearer names or extracted helpers unless the comment explains why",
-      "metric": 42,
+      "line": 330,
+      "message": "6 line(s) of commented-out code, 71% of code lines (threshold 30%) \u2014 delete them; version control keeps the history",
+      "metric": 71,
       "symbol": "generateFields",
       "threshold": 30
     },
     {
       "action": "advisory",
+      "file": "<zod>/packages/zod/src/v3/ZodError.ts",
+      "kind": "heavy_nested_function",
+      "line": 224,
+      "message": "nested function inside `format` spans 37 lines and reads `format`'s locals \u2014 extract with explicit parameters so it can be tested on its own",
+      "metric": 37,
+      "symbol": "processError",
+      "threshold": 15
+    },
+    {
+      "action": "advisory",
+      "file": "<zod>/packages/zod/src/v3/types.ts",
+      "kind": "literal_membership",
+      "line": 1605,
+      "lines": [
+        1605
+      ],
+      "message": "1 membership test(s) against literal string lists at L1605 \u2014 stringly-typed categories; consider a string-literal union or `as const` object",
+      "metric": 1,
+      "symbol": "isFinite",
+      "threshold": 0
+    },
+    {
+      "action": "advisory",
       "file": "<zod>/packages/zod/src/v3/types.ts",
       "kind": "unnecessary_nested_if",
-      "line": 1309,
-      "message": "1 nested if(s) can be combined with a boolean AND",
+      "line": 1312,
+      "lines": [
+        1312
+      ],
+      "message": "1 nested if(s) at L1312 can be combined with a boolean AND",
       "metric": 1,
       "symbol": "minLength",
       "threshold": 0
@@ -695,8 +409,11 @@
       "action": "advisory",
       "file": "<zod>/packages/zod/src/v3/types.ts",
       "kind": "unnecessary_nested_if",
-      "line": 1319,
-      "message": "1 nested if(s) can be combined with a boolean AND",
+      "line": 1322,
+      "lines": [
+        1322
+      ],
+      "message": "1 nested if(s) at L1322 can be combined with a boolean AND",
       "metric": 1,
       "symbol": "maxLength",
       "threshold": 0
@@ -705,8 +422,11 @@
       "action": "advisory",
       "file": "<zod>/packages/zod/src/v3/types.ts",
       "kind": "unnecessary_nested_if",
-      "line": 1577,
-      "message": "1 nested if(s) can be combined with a boolean AND",
+      "line": 1580,
+      "lines": [
+        1580
+      ],
+      "message": "1 nested if(s) at L1580 can be combined with a boolean AND",
       "metric": 1,
       "symbol": "minValue",
       "threshold": 0
@@ -715,8 +435,12 @@
       "action": "advisory",
       "file": "<zod>/packages/zod/src/v3/types.ts",
       "kind": "unnecessary_nested_if",
-      "line": 2241,
-      "message": "2 nested if(s) can be combined with a boolean AND",
+      "line": 2272,
+      "lines": [
+        2272,
+        2286
+      ],
+      "message": "2 nested if(s) at L2272, L2286 can be combined with a boolean AND",
       "metric": 2,
       "symbol": "_parse",
       "threshold": 0
@@ -725,21 +449,153 @@
       "action": "advisory",
       "file": "<zod>/packages/zod/src/v3/types.ts",
       "kind": "unnecessary_nested_if",
-      "line": 3691,
-      "message": "2 nested if(s) can be combined with a boolean AND",
+      "line": 3704,
+      "lines": [
+        3704,
+        3718
+      ],
+      "message": "2 nested if(s) at L3704, L3718 can be combined with a boolean AND",
       "metric": 2,
       "symbol": "_parse",
       "threshold": 0
     },
     {
       "action": "advisory",
+      "file": "<zod>/packages/zod/src/v4/classic/coerce.ts",
+      "kind": "sibling_helper_redefinition",
+      "line": 10,
+      "message": "`number` (1 params) is defined again with a near-identical body in classic/schemas.ts:L1128, mini/coerce.ts:L10, mini/schemas.ts:L557 \u2014 keep one and import it",
+      "metric": 4,
+      "symbol": "number",
+      "threshold": 2
+    },
+    {
+      "action": "advisory",
+      "file": "<zod>/packages/zod/src/v4/classic/coerce.ts",
+      "kind": "sibling_helper_redefinition",
+      "line": 15,
+      "message": "`boolean` (1 params) is defined again with a near-identical body in classic/schemas.ts:L1183, mini/coerce.ts:L15, mini/schemas.ts:L619 \u2014 keep one and import it",
+      "metric": 4,
+      "symbol": "boolean",
+      "threshold": 2
+    },
+    {
+      "action": "advisory",
+      "file": "<zod>/packages/zod/src/v4/classic/coerce.ts",
+      "kind": "sibling_helper_redefinition",
+      "line": 20,
+      "message": "`bigint` (1 params) is defined again with a near-identical body in classic/schemas.ts:L1234, mini/coerce.ts:L20, mini/schemas.ts:L636 \u2014 keep one and import it",
+      "metric": 4,
+      "symbol": "bigint",
+      "threshold": 2
+    },
+    {
+      "action": "advisory",
+      "file": "<zod>/packages/zod/src/v4/classic/coerce.ts",
+      "kind": "sibling_helper_redefinition",
+      "line": 25,
+      "message": "`date` (1 params) is defined again with a near-identical body in classic/schemas.ts:L1376, mini/coerce.ts:L25, mini/schemas.ts:L801 \u2014 keep one and import it",
+      "metric": 4,
+      "symbol": "date",
+      "threshold": 2
+    },
+    {
+      "action": "advisory",
+      "file": "<zod>/packages/zod/src/v4/classic/errors.ts",
+      "kind": "narrating_code",
+      "line": 31,
+      "message": "10 narrating comment line(s), 35% of code lines (threshold 30%) \u2014 prefer clearer names or extracted helpers; keep comments for why",
+      "metric": 35,
+      "symbol": "initializer",
+      "threshold": 30
+    },
+    {
+      "action": "advisory",
+      "file": "<zod>/packages/zod/src/v4/classic/schemas.ts",
+      "kind": "type_escape_cast",
+      "line": 1799,
+      "lines": [
+        1799,
+        1801,
+        1802,
+        1806,
+        1809
+      ],
+      "message": "5 type escapes in 21 lines: `as any` at L1799, L1801, L1802 (+2 more) \u2014 give the value a type or narrow it; a suppression that stays names its reason",
+      "metric": 5,
+      "symbol": "record",
+      "threshold": 0
+    },
+    {
+      "action": "advisory",
+      "file": "<zod>/packages/zod/src/v4/classic/schemas.ts",
+      "kind": "type_escape_cast",
+      "line": 2411,
+      "lines": [
+        2411,
+        2413,
+        2414,
+        2415,
+        2416
+      ],
+      "message": "5 type escapes in 16 lines: `as any` at L2411, L2413, L2414 (+2 more) \u2014 give the value a type or narrow it; a suppression that stays names its reason",
+      "metric": 5,
+      "symbol": "codec",
+      "threshold": 0
+    },
+    {
+      "action": "advisory",
+      "file": "<zod>/packages/zod/src/v4/classic/schemas.ts",
+      "kind": "type_escape_cast",
+      "line": 2422,
+      "lines": [
+        2422,
+        2424,
+        2425,
+        2426,
+        2427
+      ],
+      "message": "5 type escapes in 10 lines: `as any` at L2422, L2424, L2425 (+2 more) \u2014 give the value a type or narrow it; a suppression that stays names its reason",
+      "metric": 5,
+      "symbol": "invertCodec",
+      "threshold": 0
+    },
+    {
+      "action": "advisory",
       "file": "<zod>/packages/zod/src/v4/core/api.ts",
       "kind": "narrating_code",
-      "line": 1355,
-      "message": "11 comment line(s), 55% of function (threshold 30%) \u2014 prefer clearer names or extracted helpers unless the comment explains why",
-      "metric": 55,
+      "line": 1357,
+      "message": "11 line(s) of commented-out code, 123% of code lines (threshold 30%) \u2014 delete them; version control keeps the history",
+      "metric": 123,
       "symbol": "_enum",
       "threshold": 30
+    },
+    {
+      "action": "advisory",
+      "file": "<zod>/packages/zod/src/v4/core/api.ts",
+      "kind": "type_escape_cast",
+      "line": 1765,
+      "lines": [
+        1765,
+        1767,
+        1768,
+        1769,
+        1788
+      ],
+      "message": "5 type escapes in 62 lines: `as any` at L1765, L1767, L1768 (+2 more) \u2014 give the value a type or narrow it; a suppression that stays names its reason",
+      "metric": 5,
+      "symbol": "_stringbool",
+      "threshold": 0
+    },
+    {
+      "action": "advisory",
+      "file": "<zod>/packages/zod/src/v4/core/errors.ts",
+      "kind": "heavy_nested_function",
+      "line": 349,
+      "message": "nested function inside `treeifyError` spans 41 lines and reads `treeifyError`'s locals \u2014 extract with explicit parameters so it can be tested on its own",
+      "metric": 41,
+      "symbol": "processError",
+      "threshold": 15
     },
     {
       "action": "advisory",
@@ -772,6 +628,93 @@
       "threshold": 3
     },
     {
+      "action": "advisory",
+      "file": "<zod>/packages/zod/src/v4/core/json-schema-processors.ts",
+      "kind": "literal_membership",
+      "line": 52,
+      "lines": [
+        52
+      ],
+      "message": "1 membership test(s) against literal string lists at L52 \u2014 stringly-typed categories; consider a string-literal union or `as const` object",
+      "metric": 1,
+      "symbol": "regexes.map callback",
+      "threshold": 0
+    },
+    {
+      "action": "advisory",
+      "file": "<zod>/packages/zod/src/v4/core/json-schema-processors.ts",
+      "kind": "type_escape_cast",
+      "line": 634,
+      "lines": [
+        634,
+        650,
+        651,
+        666,
+        667,
+        668
+      ],
+      "message": "6 type escapes in 49 lines: `as any` at L634, L650, L651 (+3 more) \u2014 give the value a type or narrow it; a suppression that stays names its reason",
+      "metric": 6,
+      "symbol": "toJSONSchema",
+      "threshold": 0
+    },
+    {
+      "action": "advisory",
+      "file": "<zod>/packages/zod/src/v4/core/schemas.ts",
+      "kind": "heavy_nested_function",
+      "line": 1990,
+      "message": "nested function inside `core.$constructor(\"$ZodObjectJIT\") callback` spans 102 lines and reads `core.$constructor(\"$ZodObjectJIT\") callback`'s locals \u2014 extract with explicit parameters so it can be tested on its own",
+      "metric": 102,
+      "symbol": "generateFastpass",
+      "threshold": 15
+    },
+    {
+      "action": "advisory",
+      "file": "<zod>/packages/zod/src/v4/core/to-json-schema.ts",
+      "kind": "heavy_nested_function",
+      "line": 367,
+      "message": "nested function inside `finalize` spans 81 lines and reads `finalize`'s locals \u2014 extract with explicit parameters so it can be tested on its own",
+      "metric": 81,
+      "symbol": "flattenRef",
+      "threshold": 15
+    },
+    {
+      "action": "advisory",
+      "file": "<zod>/packages/zod/src/v4/core/to-json-schema.ts",
+      "kind": "literal_membership",
+      "line": 386,
+      "lines": [
+        386
+      ],
+      "message": "1 membership test(s) against literal string lists at L386 \u2014 stringly-typed categories; consider a string-literal union or `as const` object",
+      "metric": 1,
+      "symbol": "flattenRef",
+      "threshold": 0
+    },
+    {
+      "action": "advisory",
+      "file": "<zod>/packages/zod/src/v4/core/to-json-schema.ts",
+      "kind": "literal_membership",
+      "line": 546,
+      "lines": [
+        546
+      ],
+      "message": "1 membership test(s) against literal string lists at L546 \u2014 stringly-typed categories; consider a string-literal union or `as const` object",
+      "metric": 1,
+      "symbol": "isTransforming",
+      "threshold": 0
+    },
+    {
+      "action": "advisory",
+      "file": "<zod>/packages/zod/src/v4/locales/ar.ts",
+      "kind": "sibling_helper_redefinition",
+      "line": 5,
+      "message": "`error` (0 params) is defined again with a near-identical body in az.ts:L5, ca.ts:L5, cs.ts:L5, da.ts:L5, de.ts:L5, el.ts:L5, eo.ts:L5, fa.ts:L5, fr-CA.ts:L5, fr.ts:L5, hu.ts:L5, id.ts:L5, is.ts:L5, it.ts:L5, ja.ts:L5, ka.ts:L5, km.ts:L5, mk.ts:L5, ms.ts:L5, no.ts:L5, ota.ts:L5, pl.ts:L5, ps.ts:L5, pt.ts:L5, sl.ts:L5, sv.ts:L5, ta.ts:L5, th.ts:L5, tr.ts:L5, uk.ts:L5, ur.ts:L5, uz.ts:L5, vi.ts:L5, yo.ts:L5, zh-CN.ts:L5, zh-TW.ts:L5 \u2014 keep one and import it",
+      "metric": 37,
+      "symbol": "error",
+      "threshold": 2
+    },
+    {
       "action": "warning",
       "file": "<zod>/packages/bench/benchUtil.ts",
       "kind": "loose_typing",
@@ -793,15 +736,6 @@
     },
     {
       "action": "warning",
-      "file": "<zod>/packages/bench/metabench.ts",
-      "kind": "god_module",
-      "message": "fan-in 29 + fan-out 6 = 35 (threshold 25)",
-      "metric": 35,
-      "symbol": "metabench",
-      "threshold": 25
-    },
-    {
-      "action": "warning",
       "file": "<zod>/packages/tsc/generate.ts",
       "kind": "nested_loop",
       "line": 265,
@@ -814,18 +748,8 @@
       "action": "warning",
       "file": "<zod>/packages/tsc/generate.ts",
       "kind": "nested_loop",
-      "line": 85,
-      "message": "helper called in a loop also iterates; combine the work or use a bulk operation.",
-      "metric": 2,
-      "symbol": "generate",
-      "threshold": 1
-    },
-    {
-      "action": "warning",
-      "file": "<zod>/packages/tsc/generate.ts",
-      "kind": "nested_loop",
       "line": 86,
-      "message": "nested loop multiplies work per input item; combine the work or use a bulk operation.",
+      "message": "inner loop over `fields` walks an independent collection for each item of `names`; combine the work or use a bulk operation.",
       "metric": 9,
       "symbol": "generate",
       "threshold": 1
@@ -842,12 +766,22 @@
     },
     {
       "action": "warning",
+      "file": "<zod>/packages/zod/src/v3/helpers/parseUtil.ts",
+      "kind": "loose_typing",
+      "line": 112,
+      "message": "params [pairs: { key: ParseReturnType<any>; value: ParseReturnType<any> }[]]; returns Promise<SyncParseReturnType<any>> \u2014 replace loose types with a typed object or interface; do not silence this with a shallow type alias",
+      "metric": 2,
+      "symbol": "mergeObjectAsync",
+      "threshold": 0
+    },
+    {
+      "action": "warning",
       "file": "<zod>/packages/zod/src/v3/locales/en.ts",
       "kind": "nested_ternary",
       "line": 62,
-      "message": "10 nested ternary expressions are hard to follow \u2014 extract the result into a named helper or flatten it with if statements and early returns",
-      "metric": 10,
-      "symbol": "",
+      "message": "10 nested ternary chain(s), deepest 2 levels \u2014 extract the result into a named helper or flatten it with if statements and early returns",
+      "metric": 2,
+      "symbol": "errorMap",
       "threshold": 0
     },
     {
@@ -914,6 +848,16 @@
       "action": "warning",
       "file": "<zod>/packages/zod/src/v3/types.ts",
       "kind": "feature_envy",
+      "line": 2947,
+      "message": "accesses `ctx` (undefined | ParseContext) 5\u00d7 vs. own data 2\u00d7 \u2014 behavior may belong on undefined | ParseContext",
+      "metric": 5,
+      "symbol": "_parse",
+      "threshold": 2
+    },
+    {
+      "action": "warning",
+      "file": "<zod>/packages/zod/src/v3/types.ts",
+      "kind": "feature_envy",
       "line": 3514,
       "message": "accesses `ctx` (undefined | ParseContext) 8\u00d7 vs. own data 3\u00d7 \u2014 behavior may belong on undefined | ParseContext",
       "metric": 8,
@@ -929,16 +873,6 @@
       "metric": 6,
       "symbol": "_parse",
       "threshold": 1
-    },
-    {
-      "action": "warning",
-      "file": "<zod>/packages/zod/src/v3/types.ts",
-      "kind": "heavy_nested_function",
-      "line": 2951,
-      "message": "nested function inside `_parse` spans 26 lines \u2014 not a simple wrapper; it cannot be unit-tested in isolation (only reachable through `_parse`), so extract it to module/class level",
-      "metric": 26,
-      "symbol": "handleResults",
-      "threshold": 15
     },
     {
       "action": "warning",
@@ -973,11 +907,11 @@
     {
       "action": "warning",
       "file": "<zod>/packages/zod/src/v3/types.ts",
-      "kind": "loose_typing",
-      "line": 3559,
-      "message": "params [first: any, second: any, third: any] \u2014 replace loose types with a typed object or interface; do not silence this with a shallow type alias",
-      "metric": 3,
-      "symbol": "create",
+      "kind": "nested_ternary",
+      "line": 4909,
+      "message": "1 nested ternary chain(s), deepest 2 levels \u2014 extract the result into a named helper or flatten it with if statements and early returns",
+      "metric": 2,
+      "symbol": "cleanParams",
       "threshold": 0
     },
     {
@@ -1004,10 +938,53 @@
       "action": "warning",
       "file": "<zod>/packages/zod/src/v4/classic/schemas.ts",
       "kind": "mutated_parameter",
-      "line": 278,
+      "line": 279,
+      "lines": [
+        279
+      ],
       "message": "mutates input parameter(s) [reg] \u2014 caller-visible side effect; return a new value instead",
       "metric": 1,
       "symbol": "register",
+      "threshold": 0
+    },
+    {
+      "action": "warning",
+      "file": "<zod>/packages/zod/src/v4/classic/tests/coalesce.test.ts",
+      "kind": "fixture_echo_assertion",
+      "line": 4,
+      "message": "assertion cannot fail: both sides are the same literal; compare the result under test with an independent expected value",
+      "metric": 1,
+      "symbol": "test(\"coalesce\") callback",
+      "threshold": 0
+    },
+    {
+      "action": "warning",
+      "file": "<zod>/packages/zod/src/v4/classic/tests/json.test.ts",
+      "kind": "fixture_echo_assertion",
+      "line": 4,
+      "message": "assertion cannot fail: both sides are the same literal; compare the result under test with an independent expected value",
+      "metric": 1,
+      "symbol": "test(\"placeholder test\") callback",
+      "threshold": 0
+    },
+    {
+      "action": "warning",
+      "file": "<zod>/packages/zod/src/v4/classic/tests/tuple.test.ts",
+      "kind": "fixture_echo_assertion",
+      "line": 62,
+      "message": "assertion cannot fail: both sides are the same expression; compare the result under test with an independent expected value",
+      "metric": 1,
+      "symbol": "test(\"async validation\") callback",
+      "threshold": 0
+    },
+    {
+      "action": "warning",
+      "file": "<zod>/packages/zod/src/v4/classic/tests/tuple.test.ts",
+      "kind": "fixture_echo_assertion",
+      "line": 9,
+      "message": "assertion cannot fail: both sides are the same expression; compare the result under test with an independent expected value",
+      "metric": 1,
+      "symbol": "test(\"successful validation\") callback",
       "threshold": 0
     },
     {
@@ -1021,26 +998,6 @@
     },
     {
       "action": "warning",
-      "file": "<zod>/packages/zod/src/v4/core/core.ts",
-      "kind": "heavy_nested_function",
-      "line": 22,
-      "message": "nested function inside `$constructor` spans 30 lines \u2014 not a simple wrapper; it cannot be unit-tested in isolation (only reachable through `$constructor`), so extract it to module/class level",
-      "metric": 30,
-      "symbol": "init",
-      "threshold": 15
-    },
-    {
-      "action": "warning",
-      "file": "<zod>/packages/zod/src/v4/core/doc.ts",
-      "kind": "repeated_iteration",
-      "line": 29,
-      "message": "same collection is iterated multiple times in this scope; combine the work or use a bulk operation.",
-      "metric": 2,
-      "symbol": "write",
-      "threshold": 1
-    },
-    {
-      "action": "warning",
       "file": "<zod>/packages/zod/src/v4/core/errors.ts",
       "kind": "shotgun_surgery_hazard",
       "message": "depended on by 60 distinct modules \u2014 a change here scatters edits widely",
@@ -1050,22 +1007,22 @@
     },
     {
       "action": "warning",
-      "file": "<zod>/packages/zod/src/v4/core/json-schema-generator.ts",
-      "kind": "feature_envy",
-      "line": 83,
-      "message": "accesses `params` (JSONSchemaGeneratorConstructorParams) 9\u00d7 vs. own data 1\u00d7 \u2014 behavior may belong on JSONSchemaGeneratorConstructorParams",
-      "metric": 9,
-      "symbol": "constructor",
-      "threshold": 1
-    },
-    {
-      "action": "warning",
       "file": "<zod>/packages/zod/src/v4/core/json-schema-processors.ts",
       "kind": "nested_ternary",
       "line": 380,
-      "message": "2 nested ternary expressions are hard to follow \u2014 extract the result into a named helper or flatten it with if statements and early returns",
+      "message": "1 nested ternary chain(s), deepest 2 levels \u2014 extract the result into a named helper or flatten it with if statements and early returns",
       "metric": 2,
-      "symbol": "",
+      "symbol": "tupleProcessor",
+      "threshold": 0
+    },
+    {
+      "action": "warning",
+      "file": "<zod>/packages/zod/src/v4/core/regexes.ts",
+      "kind": "magic_string_default",
+      "line": 70,
+      "message": "1 fallback string sentinel(s) (first: `\":\"` passed to `escapeRegex` at line 70) \u2014 hidden sentinel values like `?? \"\"` / `|| \"\"`; pass `undefined`/`null` through or reject the missing value",
+      "metric": 1,
+      "symbol": "mac",
       "threshold": 0
     },
     {
@@ -1073,10 +1030,20 @@
       "file": "<zod>/packages/zod/src/v4/core/regexes.ts",
       "kind": "nested_ternary",
       "line": 103,
-      "message": "2 nested ternary expressions are hard to follow \u2014 extract the result into a named helper or flatten it with if statements and early returns",
-      "metric": 2,
+      "message": "1 nested ternary chain(s), deepest 3 levels \u2014 extract the result into a named helper or flatten it with if statements and early returns",
+      "metric": 3,
       "symbol": "timeSource",
       "threshold": 0
+    },
+    {
+      "action": "warning",
+      "file": "<zod>/packages/zod/src/v4/core/schemas.ts",
+      "kind": "heavy_nested_function",
+      "line": 218,
+      "message": "nested function inside `core.$constructor(\"$ZodType\") callback` spans 43 lines \u2014 not a simple wrapper; it cannot be unit-tested in isolation (only reachable through `core.$constructor(\"$ZodType\") callback`), so extract it to module/class level",
+      "metric": 43,
+      "symbol": "runChecks",
+      "threshold": 15
     },
     {
       "action": "warning",
@@ -1092,89 +1059,72 @@
       "action": "warning",
       "file": "<zod>/packages/zod/src/v4/core/schemas.ts",
       "kind": "message_chain",
-      "line": 4458,
-      "message": "attribute chain depth 5 (threshold 4) \u2014 Law of Demeter",
+      "line": 4470,
+      "lines": [
+        4470
+      ],
+      "message": "attribute chain depth 5 (threshold 4) at L4470 \u2014 Law of Demeter; if `inst` is plain data or config, add it to `ignore_roots`",
       "metric": 5,
-      "symbol": "",
+      "symbol": "parse",
       "threshold": 4
-    },
-    {
-      "action": "warning",
-      "file": "<zod>/packages/zod/src/v4/core/schemas.ts",
-      "kind": "mutated_parameter",
-      "line": 1856,
-      "message": "mutates input parameter(s) [proms] \u2014 caller-visible side effect; return a new value instead",
-      "metric": 1,
-      "symbol": "handleCatchall",
-      "threshold": 0
     },
     {
       "action": "warning",
       "file": "<zod>/packages/zod/src/v4/core/schemas.ts",
       "kind": "nested_ternary",
       "line": 1136,
-      "message": "2 nested ternary expressions are hard to follow \u2014 extract the result into a named helper or flatten it with if statements and early returns",
-      "metric": 2,
-      "symbol": "",
+      "message": "1 nested ternary chain(s), deepest 3 levels \u2014 extract the result into a named helper or flatten it with if statements and early returns",
+      "metric": 3,
+      "symbol": "parse",
       "threshold": 0
     },
     {
       "action": "warning",
       "file": "<zod>/packages/zod/src/v4/core/schemas.ts",
       "kind": "repeated_iteration",
-      "line": 2175,
-      "message": "same collection is iterated multiple times in this scope; combine the work or use a bulk operation.",
+      "line": 2003,
+      "message": "`normalized.keys` is iterated 2 times in this scope (lines 2003, 2009: for-of); combine the work or use a bulk operation.",
       "metric": 2,
-      "symbol": "handleUnionResults",
+      "symbol": "generateFastpass",
       "threshold": 1
     },
     {
       "action": "warning",
-      "file": "<zod>/packages/zod/src/v4/core/schemas.ts",
-      "kind": "repeated_iteration",
-      "line": 2211,
-      "message": "same collection is iterated multiple times in this scope; combine the work or use a bulk operation.",
-      "metric": 2,
-      "symbol": "",
+      "file": "<zod>/packages/zod/src/v4/core/tests/index.test.ts",
+      "kind": "fixture_echo_assertion",
+      "line": 5,
+      "message": "assertion cannot fail: both sides are the same literal; compare the result under test with an independent expected value",
+      "metric": 1,
+      "symbol": "test(\"test\") callback",
+      "threshold": 0
+    },
+    {
+      "action": "warning",
+      "file": "<zod>/packages/zod/src/v4/core/to-json-schema.ts",
+      "kind": "nested_loop",
+      "line": 450,
+      "message": "helper called in a loop also iterates; combine the work or use a bulk operation.",
+      "metric": 4,
+      "symbol": "finalize",
       "threshold": 1
     },
     {
       "action": "warning",
       "file": "<zod>/packages/zod/src/v4/core/util.ts",
       "kind": "shotgun_surgery_hazard",
-      "message": "depended on by 65 distinct modules \u2014 a change here scatters edits widely",
-      "metric": 65,
+      "message": "depended on by 63 distinct modules \u2014 a change here scatters edits widely",
+      "metric": 63,
       "symbol": "src/v4/core/util",
       "threshold": 54
     },
     {
       "action": "warning",
-      "file": "<zod>/packages/zod/src/v4/locales/ar.ts",
-      "kind": "magic_string_default",
-      "line": 72,
-      "message": "4 fallback string literal(s) (`or \"\"` / `|| \"?\"` / other 0-1 char sentinels) \u2014 hidden sentinel values; prefer a tighter contract with an optional string value or a dedicated default",
-      "metric": 4,
-      "symbol": "",
-      "threshold": 0
-    },
-    {
-      "action": "warning",
-      "file": "<zod>/packages/zod/src/v4/locales/bg.ts",
-      "kind": "magic_string_default",
-      "line": 74,
-      "message": "4 fallback string literal(s) (`or \"\"` / `|| \"?\"` / other 0-1 char sentinels) \u2014 hidden sentinel values; prefer a tighter contract with an optional string value or a dedicated default",
-      "metric": 4,
-      "symbol": "",
-      "threshold": 0
-    },
-    {
-      "action": "warning",
-      "file": "<zod>/packages/zod/src/v4/locales/el.ts",
-      "kind": "magic_string_default",
-      "line": 75,
-      "message": "4 fallback string literal(s) (`or \"\"` / `|| \"?\"` / other 0-1 char sentinels) \u2014 hidden sentinel values; prefer a tighter contract with an optional string value or a dedicated default",
-      "metric": 4,
-      "symbol": "",
+      "file": "<zod>/packages/zod/src/v4/core/util.ts",
+      "kind": "swallowed_error_sentinel",
+      "line": 380,
+      "message": "catch at line 380 returns `false` and drops the error, so callers get a plausible value instead of a failure; rethrow it or return a typed failure (`{ ok: false, error }`) the caller must handle",
+      "metric": 1,
+      "symbol": "cached callback",
       "threshold": 0
     },
     {
@@ -1182,49 +1132,42 @@
       "file": "<zod>/packages/zod/src/v4/locales/he.ts",
       "kind": "magic_string_default",
       "line": 106,
-      "message": "12 fallback string literal(s) (`or \"\"` / `|| \"?\"` / other 0-1 char sentinels) \u2014 hidden sentinel values; prefer a tighter contract with an optional string value or a dedicated default",
-      "metric": 12,
-      "symbol": "",
-      "threshold": 0
-    },
-    {
-      "action": "warning",
-      "file": "<zod>/packages/zod/src/v4/locales/lt.ts",
-      "kind": "heavy_nested_function",
-      "line": 100,
-      "message": "nested function inside `<anon>` spans 17 lines \u2014 not a simple wrapper; it cannot be unit-tested in isolation (only reachable through `<anon>`), so extract it to module/class level",
-      "metric": 17,
-      "symbol": "getSizing",
-      "threshold": 15
-    },
-    {
-      "action": "warning",
-      "file": "<zod>/packages/zod/src/v4/locales/nl.ts",
-      "kind": "nested_ternary",
-      "line": 74,
-      "message": "2 nested ternary expressions are hard to follow \u2014 extract the result into a named helper or flatten it with if statements and early returns",
+      "message": "2 fallback string sentinel(s) (first: `\"\"` used at line 106) \u2014 hidden sentinel values like `?? \"\"` / `|| \"\"`; pass `undefined`/`null` through or reject the missing value",
       "metric": 2,
       "symbol": "",
       "threshold": 0
     },
     {
       "action": "warning",
-      "file": "<zod>/packages/zod/src/v4/locales/zh-TW.ts",
+      "file": "<zod>/packages/zod/src/v4/locales/he.ts",
       "kind": "magic_string_default",
-      "line": 71,
-      "message": "5 fallback string literal(s) (`or \"\"` / `|| \"?\"` / other 0-1 char sentinels) \u2014 hidden sentinel values; prefer a tighter contract with an optional string value or a dedicated default",
-      "metric": 5,
-      "symbol": "",
+      "line": 51,
+      "message": "1 fallback string sentinel(s) (first: `\"m\"` used at line 51) \u2014 hidden sentinel values like `?? \"\"` / `|| \"\"`; pass `undefined`/`null` through or reject the missing value",
+      "metric": 1,
+      "symbol": "verbFor",
       "threshold": 0
     },
     {
       "action": "warning",
       "file": "<zod>/packages/zod/src/v4/mini/schemas.ts",
       "kind": "mutated_parameter",
-      "line": 77,
+      "line": 78,
+      "lines": [
+        78
+      ],
       "message": "mutates input parameter(s) [reg] \u2014 caller-visible side effect; return a new value instead",
       "metric": 1,
       "symbol": "",
+      "threshold": 0
+    },
+    {
+      "action": "warning",
+      "file": "<zod>/scripts/write-stub-package-jsons.ts",
+      "kind": "magic_string_default",
+      "line": 38,
+      "message": "1 fallback string sentinel(s) (first: `\".\"` passed to `push` at line 38) \u2014 hidden sentinel values like `?? \"\"` / `|| \"\"`; pass `undefined`/`null` through or reject the missing value",
+      "metric": 1,
+      "symbol": "findIndexJsFiles",
       "threshold": 0
     }
   ]

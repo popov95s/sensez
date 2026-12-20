@@ -2,7 +2,7 @@
   "name": "sensez-vscode",
   "displayName": "sensez",
   "description": "Structural maintainability diagnostics for Python, JavaScript, TypeScript, TSX, and Rust.",
-  "version": "0.4.0",
+  "version": "0.5.5",
   "publisher": "sensez",
   "license": "MIT",
   "repository": {
@@ -76,7 +76,7 @@
           ],
           "default": "changed",
           "scope": "window",
-          "description": "Analyze only uncommitted changed code, or show findings from the entire workspace."
+          "description": "Analyze only uncommitted changed code, or show findings from the entire workspace. Outside a git work tree, changed falls back to the workspace."
         },
         "sensez.repositoryHealth.enabled": {
           "type": "boolean",

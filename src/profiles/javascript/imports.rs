@@ -1,10 +1,6 @@
 //! JavaScript/TypeScript import extraction into the shared [`ImportContext`].
-//!
-//! Handles ES module `import`/`export … from` statements (including
-//! re-export barrels and `export *`) and CommonJS `require("…")` calls. The
-//! `target_module` is the raw specifier (`./foo`, `react`); resolution to a
-//! module key happens later in `resolve`.
 
+use crate::profiles::node_names::NodeNames;
 use crate::spine::ir::{ImportContext, ImportPhase};
 use tree_sitter::Node;
 
@@ -13,49 +9,72 @@ pub fn is_import_statement(kind: &str) -> bool {
     matches!(kind, "import_statement" | "export_statement")
 }
 
-/// Extract imports from an `import_statement` / `export_statement` (the latter
-/// only when it re-exports `from` a source).
+/// Extract imports from an `import_statement` or a re-exporting `export_statement`.
 pub fn extract(
     node: Node,
     src: &[u8],
     source_module: &str,
     scope: Option<&str>,
 ) -> Vec<ImportContext> {
-    let source = match node
-        .child_by_field_name("source")
-        .and_then(|n| string_value(n, src))
-    {
+    let source = match node.field("source").and_then(|n| string_value(n, src)) {
         Some(s) => s,
         None => return Vec::new(), // local `export { ... }` / `export const` — no edge
     };
     let phase = import_phase(node, src);
-    let clause = clause_symbols(node, src, phase);
-    vec![context(source, clause, node, source_module, scope, phase)]
+    let mut clause = clause_symbols(node, src, phase);
+    let namespace = clause.namespace.take();
+    let mut out = Vec::new();
+    if namespace.is_none() || !clause.bindings.is_empty() {
+        out.push(context(
+            source.clone(),
+            clause,
+            node,
+            source_module,
+            scope,
+            phase,
+        ));
+    }
+    if let Some(binding) = namespace {
+        let clause = ImportClause {
+            symbols: vec!["*".to_string()],
+            bindings: vec![binding],
+            binding_phases: vec![phase],
+            namespace: None,
+        };
+        out.push(context(source, clause, node, source_module, scope, phase));
+    }
+    out
 }
 
 /// Extract a CommonJS `require("…")` / dynamic `import("…")` call as an import.
-/// When the call initializes a variable declarator, preserve its binding shape so
-/// the graph can credit namespace access and destructured symbols.
 pub fn require_import(
     node: Node,
     src: &[u8],
     source_module: &str,
     scope: Option<&str>,
 ) -> Option<ImportContext> {
-    let callee = node.child_by_field_name("function")?;
+    let callee = node.field("function")?;
     let name = callee.utf8_text(src).ok()?;
-    if name != "require" && callee.kind() != "import" {
+    if name != "require" && callee.kind_name() != "import" {
         return None;
     }
-    let args = node.child_by_field_name("arguments")?;
+    let args = node.field("arguments")?;
     let mut cursor = args.walk();
     let source = args
         .named_children(&mut cursor)
-        .find(|c| c.kind() == "string")
+        .find(|c| c.kind_name() == "string")
         .and_then(|s| string_value(s, src))?;
+    let clause = match variable_declarator(node) {
+        Some(declarator) => declarator_clause(declarator, src),
+        None if callee.kind_name() == "import" => ImportClause {
+            symbols: vec!["default".to_string()],
+            ..ImportClause::default()
+        },
+        None => ImportClause::default(),
+    };
     Some(context(
         source,
-        initializer_clause(node, src),
+        clause,
         node,
         source_module,
         scope,
@@ -63,14 +82,11 @@ pub fn require_import(
     ))
 }
 
-fn initializer_clause(node: Node, src: &[u8]) -> ImportClause {
-    let Some(declarator) = variable_declarator(node) else {
+fn declarator_clause(declarator: Node, src: &[u8]) -> ImportClause {
+    let Some(name) = declarator.field("name") else {
         return ImportClause::default();
     };
-    let Some(name) = declarator.child_by_field_name("name") else {
-        return ImportClause::default();
-    };
-    match name.kind() {
+    match name.kind_name() {
         "identifier" => ImportClause {
             bindings: vec![node_text(name, src)],
             ..ImportClause::default()
@@ -83,15 +99,18 @@ fn initializer_clause(node: Node, src: &[u8]) -> ImportClause {
 fn variable_declarator(node: Node) -> Option<Node> {
     let mut current = node.parent();
     while let Some(parent) = current {
-        if parent.kind() == "variable_declarator" {
+        if parent.kind_name() == "variable_declarator" {
             return parent
-                .child_by_field_name("value")
+                .field("value")
                 .filter(|value| {
                     value.start_byte() <= node.start_byte() && node.end_byte() <= value.end_byte()
                 })
                 .map(|_| parent);
         }
-        if matches!(parent.kind(), "statement_block" | "program") {
+        if matches!(
+            parent.kind_name(),
+            "statement_block" | "program" | "arrow_function"
+        ) {
             return None;
         }
         current = parent.parent();
@@ -103,7 +122,7 @@ fn object_pattern_clause(pattern: Node, src: &[u8]) -> ImportClause {
     let mut clause = ImportClause::default();
     let mut cursor = pattern.walk();
     for child in pattern.named_children(&mut cursor) {
-        match child.kind() {
+        match child.kind_name() {
             "shorthand_property_identifier_pattern" => {
                 let name = node_text(child, src);
                 clause.symbols.push(name.clone());
@@ -156,6 +175,7 @@ fn context(
         phase,
         is_inline: scope.is_some(),
         is_module_decl: false,
+        is_reexport: node.kind_name() == "export_statement",
         enclosing_scope: scope.map(str::to_string),
     }
 }
@@ -165,6 +185,8 @@ struct ImportClause {
     symbols: Vec<String>,
     bindings: Vec<String>,
     binding_phases: Vec<ImportPhase>,
+    /// `* as ns` binding, emitted as its own context so it can be narrowed to `ns.member` uses.
+    namespace: Option<String>,
 }
 
 fn import_phase(node: Node, src: &[u8]) -> ImportPhase {
@@ -180,18 +202,17 @@ fn import_phase(node: Node, src: &[u8]) -> ImportPhase {
 }
 
 /// Collect (imported symbols, local bindings) from an import/export clause.
-/// `import Foo` → default; `* as ns` → namespace; `{ a, b as c }` → named;
-/// `export * from` → symbol `*`.
 fn clause_symbols(node: Node, src: &[u8], phase: ImportPhase) -> ImportClause {
     let mut clause = ImportClause::default();
     let mut cursor = node.walk();
     for child in node.named_children(&mut cursor) {
-        match child.kind() {
+        match child.kind_name() {
             "import_clause" => {
                 let nested = clause_symbols(child, src, phase);
                 clause.symbols.extend(nested.symbols);
                 clause.bindings.extend(nested.bindings);
                 clause.binding_phases.extend(nested.binding_phases);
+                clause.namespace = nested.namespace.or(clause.namespace.take());
             }
             "identifier" => {
                 if let Ok(name) = child.utf8_text(src) {
@@ -200,19 +221,23 @@ fn clause_symbols(node: Node, src: &[u8], phase: ImportPhase) -> ImportClause {
                     clause.binding_phases.push(phase);
                 }
             }
-            "namespace_import" => {
+            "namespace_import" => clause.namespace = first_identifier(child, src),
+            "named_imports" | "export_clause" => collect_specifiers(child, src, phase, &mut clause),
+            "namespace_export" => {
+                clause.symbols.push("*".to_string());
                 if let Some(name) = first_identifier(child, src) {
-                    clause.symbols.push("*".to_string());
                     clause.bindings.push(name);
                     clause.binding_phases.push(phase);
                 }
             }
-            "named_imports" | "export_clause" => collect_specifiers(child, src, phase, &mut clause),
             _ => {}
         }
     }
     // `export * from "x"` carries a bare `*` token, not a clause node.
-    if node.kind() == "export_statement" && node.children(&mut node.walk()).any(|c| c.kind() == "*")
+    if node.kind_name() == "export_statement"
+        && node
+            .children(&mut node.walk())
+            .any(|c| c.kind_name() == "*")
     {
         clause.symbols.push("*".to_string());
     }
@@ -227,15 +252,11 @@ fn collect_specifiers(
 ) {
     let mut cursor = clause.walk();
     for spec in clause.named_children(&mut cursor) {
-        if spec.kind() != "import_specifier" && spec.kind() != "export_specifier" {
+        if spec.kind_name() != "import_specifier" && spec.kind_name() != "export_specifier" {
             continue;
         }
-        let name = spec
-            .child_by_field_name("name")
-            .and_then(|n| n.utf8_text(src).ok());
-        let alias = spec
-            .child_by_field_name("alias")
-            .and_then(|n| n.utf8_text(src).ok());
+        let name = spec.field("name").and_then(|n| n.utf8_text(src).ok());
+        let alias = spec.field("alias").and_then(|n| n.utf8_text(src).ok());
         if let Some(name) = name {
             out.symbols.push(name.to_string());
             let binding = match alias {
@@ -265,7 +286,7 @@ fn first_identifier(node: Node, src: &[u8]) -> Option<String> {
     let mut cursor = node.walk();
     let found = node
         .named_children(&mut cursor)
-        .find(|c| c.kind() == "identifier")
+        .find(|c| c.kind_name() == "identifier")
         .and_then(|c| c.utf8_text(src).ok())
         .map(str::to_string);
     found

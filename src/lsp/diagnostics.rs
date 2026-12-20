@@ -143,18 +143,20 @@ pub fn from_report(report: &AnalysisReport) -> BTreeMap<String, Vec<Diagnostic>>
         }
     }
     for finding in &report.smells {
-        push(
-            &mut diagnostics,
-            &finding.file,
-            FindingDetails {
-                start_line: finding.line,
-                end_line: finding.end_line,
-                action: finding.action,
-                code: format!("smell/{}", finding.kind),
-                message: finding.message.clone(),
-                related_information: Vec::new(),
-            },
-        );
+        for (start_line, end_line) in finding.spans() {
+            push(
+                &mut diagnostics,
+                &finding.file,
+                FindingDetails {
+                    start_line,
+                    end_line,
+                    action: finding.action,
+                    code: format!("smell/{}", finding.kind),
+                    message: finding.message.clone(),
+                    related_information: Vec::new(),
+                },
+            );
+        }
     }
     diagnostics
 }
@@ -230,24 +232,5 @@ fn severity(action: ActionLevel) -> u8 {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn unknown_lines_are_clamped_to_the_first_line() {
-        let range = range(0, 0);
-        assert_eq!(range.start.line, 0);
-        assert_eq!(range.end.line, 1);
-    }
-
-    #[test]
-    fn action_levels_map_to_lsp_severity() {
-        assert_eq!(severity(ActionLevel::MustFix), 1);
-        assert_eq!(severity(ActionLevel::Info), 4);
-    }
-
-    #[test]
-    fn off_never_publishes_diagnostics() {
-        assert!(!is_visible(ActionLevel::MustFix, DisplayLevel::Off));
-    }
-}
+#[path = "diagnostics_tests.rs"]
+mod tests;

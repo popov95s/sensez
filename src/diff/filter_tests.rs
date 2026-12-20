@@ -27,6 +27,7 @@ fn smell(file: &str, line: usize, end_line: usize) -> SmellFinding {
         file: file.into(),
         line,
         end_line,
+        lines: Vec::new(),
         symbol: "f".into(),
         severity: Severity::Warning,
         metric: 0,
@@ -48,6 +49,7 @@ fn clone_class(occ: &[(&str, usize, usize)]) -> CloneClass {
             })
             .collect(),
         hint: None,
+        ..Default::default()
     }
 }
 
@@ -164,4 +166,62 @@ fn diff_hint_preserves_detector_context() {
     let hint = merged_dup_hint(&class, &changed);
     assert!(hint.contains("class property overlap"));
     assert!(hint.contains("b.py:40"));
+}
+
+#[test]
+fn listed_hit_lines_scope_a_smell_to_those_lines() {
+    let mut changed = ChangedLines::default();
+    changed.add(Path::new("a.py"), 1, 2);
+    changed.add(Path::new("b.py"), 7, 7);
+
+    let mut header_only = smell("a.py", 1, 30);
+    header_only.lines = vec![5, 12];
+    let mut hit_touched = smell("b.py", 5, 5);
+    hit_touched.lines = vec![5, 7];
+    let mut report = AnalysisReport {
+        smells: vec![smell("a.py", 1, 30), header_only, hit_touched],
+        ..Default::default()
+    };
+
+    apply(&mut report, &changed, &std::collections::HashMap::new());
+
+    let kept: Vec<(&Path, Vec<usize>)> = report
+        .smells
+        .iter()
+        .map(|s| (s.file.as_path(), s.lines.clone()))
+        .collect();
+    assert_eq!(
+        kept,
+        vec![(Path::new("a.py"), vec![]), (Path::new("b.py"), vec![5, 7])],
+        "a touched header alone does not surface a hit elsewhere in the body"
+    );
+}
+
+#[test]
+fn dead_symbol_named_on_a_removed_line_counts_as_new() {
+    let mut changed = ChangedLines::default();
+    changed.add_removed_text("    return f()", &[]);
+    let mut report = AnalysisReport {
+        dead_code: vec![dead("a.py", 3)],
+        ..Default::default()
+    };
+
+    apply(&mut report, &changed, &std::collections::HashMap::new());
+
+    assert_eq!(report.dead_code.len(), 1);
+    assert_eq!(report.dead_code[0].reason, "reference_removed");
+}
+
+#[test]
+fn removed_text_naming_another_symbol_keeps_the_dead_symbol_out() {
+    let mut changed = ChangedLines::default();
+    changed.add_removed_text("    return other()", &[]);
+    let mut report = AnalysisReport {
+        dead_code: vec![dead("a.py", 3)],
+        ..Default::default()
+    };
+
+    apply(&mut report, &changed, &std::collections::HashMap::new());
+
+    assert!(report.dead_code.is_empty());
 }

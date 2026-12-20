@@ -3,12 +3,10 @@
 use super::handlers::{self, ToolResult};
 use serde_json::{json, Value};
 
-/// The version this server speaks when the client requests nothing we know.
-const DEFAULT_PROTOCOL_VERSION: &str = "2024-11-05";
-/// Protocol versions this server can speak. When the client requests one of
-/// these, `initialize` echoes it back so both sides agree on the newest
-/// shared version instead of the server unilaterally downgrading.
+/// Protocol versions this server can speak, oldest first.
 const SUPPORTED_PROTOCOL_VERSIONS: [&str; 3] = ["2024-11-05", "2025-03-26", "2025-06-18"];
+const LATEST_PROTOCOL_VERSION: &str =
+    SUPPORTED_PROTOCOL_VERSIONS[SUPPORTED_PROTOCOL_VERSIONS.len() - 1];
 
 pub fn handle_message(msg: &Value) -> Option<Value> {
     let Some(method) = msg.get("method") else {
@@ -32,8 +30,6 @@ pub fn handle_message(msg: &Value) -> Option<Value> {
         Some("tools/call") => handle_tool_call(msg.get("params")),
         Some("ping") => Ok(json!({})),
         Some(other) => Err((-32601, format!("method not found: {other}"))),
-        // Non-string method values are still answered with -32601; format the
-        // raw JSON so the message is never an empty interpolation.
         None => Err((-32601, format!("method not found: {method}"))),
     };
 
@@ -50,7 +46,7 @@ fn initialize_result(requested: Option<&Value>) -> Value {
     let negotiated = requested
         .and_then(Value::as_str)
         .filter(|version| SUPPORTED_PROTOCOL_VERSIONS.contains(version))
-        .unwrap_or(DEFAULT_PROTOCOL_VERSION);
+        .unwrap_or(LATEST_PROTOCOL_VERSION);
     json!({
         "protocolVersion": negotiated,
         "capabilities": {"tools": {}, "prompts": {}},
@@ -59,11 +55,11 @@ fn initialize_result(requested: Option<&Value>) -> Value {
 }
 
 fn handle_tool_call(params: Option<&Value>) -> ToolResult {
-    let request = params.ok_or((-32602, "missing params".to_string()))?;
+    let request = params.ok_or_else(|| (handlers::INVALID_PARAMS, "missing params".to_string()))?;
     let name = request
         .get("name")
         .and_then(Value::as_str)
-        .unwrap_or_default();
+        .ok_or_else(|| (handlers::INVALID_PARAMS, "missing 'name'".to_string()))?;
     let args = request
         .get("arguments")
         .cloned()
@@ -72,26 +68,5 @@ fn handle_tool_call(params: Option<&Value>) -> ToolResult {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn initialize_returns_server_info() {
-        let req = json!({"jsonrpc": "2.0", "id": 1, "method": "initialize"});
-        let resp = handle_message(&req).unwrap();
-        assert_eq!(resp["result"]["serverInfo"]["name"], "sensez");
-    }
-
-    #[test]
-    fn notification_yields_no_response() {
-        let note = json!({"jsonrpc": "2.0", "method": "notifications/initialized"});
-        assert!(handle_message(&note).is_none());
-    }
-
-    #[test]
-    fn unknown_method_is_error() {
-        let req = json!({"jsonrpc": "2.0", "id": 2, "method": "bogus"});
-        let resp = handle_message(&req).unwrap();
-        assert_eq!(resp["error"]["code"], -32601);
-    }
-}
+#[path = "protocol_tests.rs"]
+mod tests;

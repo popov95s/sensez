@@ -7,11 +7,8 @@ use std::collections::BTreeMap;
 pub(super) struct SmellsRaw {
     pub(super) enabled: Option<bool>,
     pub(super) exclude: Vec<String>,
+    pub(super) include_tests: bool,
     pub(super) rules: BTreeMap<SmellKind, RuleRaw>,
-    pub(super) python: toml::Table,
-    pub(super) javascript: toml::Table,
-    pub(super) typescript: toml::Table,
-    pub(super) rust: toml::Table,
     #[serde(flatten)]
     pub(super) base: toml::Table,
 }
@@ -25,9 +22,19 @@ pub(super) struct RuleRaw {
     pub(super) knobs: toml::Table,
 }
 
-/// Pop the `rules` sub-table off `table`, returning (the remaining per-
-/// language table, the extracted rules). Reports a typed error so the
-/// caller can attach the language scope.
+/// Pop the `[smells.<lang>]` table off the base table (empty when absent).
+pub(super) fn take_language_table(
+    base: &mut toml::Table,
+    scope: &str,
+) -> Result<toml::Table, String> {
+    match base.remove(scope) {
+        Some(toml::Value::Table(table)) => Ok(table),
+        Some(_) => Err(format!("[smells.{scope}] must be a table")),
+        None => Ok(toml::Table::new()),
+    }
+}
+
+/// Pop the `rules` sub-table off `table`, returning.
 pub(super) fn split_rules(
     scope: &str,
     table: &toml::Table,

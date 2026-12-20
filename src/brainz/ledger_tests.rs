@@ -1,6 +1,7 @@
 use super::*;
 use crate::brainz::events::{Event, Stamp};
 use crate::brainz::store;
+use crate::brainz::verdict::TriageVerdict;
 use crate::test_support::GitTestRepo;
 
 fn outcome(session: &str) -> Event {
@@ -9,8 +10,8 @@ fn outcome(session: &str) -> Event {
         session: session.into(),
         branch: "main".into(),
         stamp: Stamp::default(),
-        pillar: "smells".into(),
-        action: "debt".into(),
+        detector: "smells".into(),
+        verdict: TriageVerdict::Debt,
         count: 1,
         detail: None,
     }
