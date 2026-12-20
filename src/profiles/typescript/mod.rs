@@ -1,198 +1,64 @@
-//! TypeScript language profiles. TS and TSX are distinct tree-sitter grammars
-//! selected by extension, so each is its own zero-sized profile — both report
-//! [`Language::TypeScript`] and reuse every JavaScript helper (the grammars
-//! share node-kind names; TS-only kinds like `interface_declaration` simply map
-//! to no structural token). TS decorators are a deferred enhancement.
+//! TypeScript and TSX language profiles.
 
-use crate::profiles::javascript::{deadcode, performance, resolve, roots, traversal, typevocab};
-use crate::profiles::{
-    DeadCodeProfile, Language, LanguageInfo, ModuleProfile, ParseProfile, PerformanceProfile,
-    TypeVocabularyProfile,
-};
-use crate::spine::ir::{ImportContext, Walked};
-use std::collections::HashSet;
-use std::path::{Path, PathBuf};
-
+mod compiler_options;
+#[cfg(test)]
+#[path = "dead_code_flood_tests.rs"]
+mod dead_code_flood_tests;
+#[cfg(test)]
+#[path = "dead_code_reach_tests.rs"]
+mod dead_code_reach_tests;
+#[cfg(test)]
+#[path = "dead_code_tests.rs"]
+mod dead_code_tests;
+#[cfg(test)]
+#[path = "duplication_tests.rs"]
+mod duplication_tests;
+mod edge_phase;
+#[cfg(test)]
+#[path = "graph_target_tests.rs"]
+mod graph_target_tests;
+mod info;
 mod paths;
-pub(crate) use paths::ResolutionCache;
 #[cfg(test)]
 #[path = "paths_tests.rs"]
 mod paths_tests;
+mod tsconfig;
+mod type_imports;
+#[cfg(test)]
+#[path = "type_imports_tests.rs"]
+mod type_imports_tests;
 
-static TS_INFO: LanguageInfo = LanguageInfo {
-    language: Language::TypeScript,
-    extensions: &["ts"],
-};
+#[cfg(test)]
+#[path = "default_export_tests.rs"]
+mod default_export_tests;
 
-static TSX_INFO: LanguageInfo = LanguageInfo {
-    language: Language::TypeScript,
-    extensions: &["tsx"],
-};
-/// The TypeScript language profile (zero-sized).
-pub struct TsProfile;
+#[cfg(test)]
+#[path = "wording_tests.rs"]
+mod wording_tests;
 
-impl ParseProfile for TsProfile {
-    fn info(&self) -> &'static LanguageInfo {
-        &TS_INFO
-    }
+#[cfg(test)]
+#[path = "mutation_tests.rs"]
+mod mutation_tests;
 
-    fn ts_language(&self) -> tree_sitter::Language {
-        tree_sitter_typescript::LANGUAGE_TYPESCRIPT.into()
-    }
+#[cfg(test)]
+#[path = "typing_tests.rs"]
+mod typing_tests;
 
-    fn walk(&self, root: tree_sitter::Node, src: &[u8], file_id: u32, module_name: &str) -> Walked {
-        traversal::walk(root, src, file_id, module_name)
-    }
-}
+#[cfg(test)]
+#[path = "nested_function_tests.rs"]
+mod nested_function_tests;
 
-/// The TSX language profile (zero-sized).
-pub struct TsxProfile;
+#[cfg(test)]
+#[path = "tuple_tests.rs"]
+mod tuple_tests;
 
-impl ParseProfile for TsxProfile {
-    fn info(&self) -> &'static LanguageInfo {
-        &TSX_INFO
-    }
+#[cfg(test)]
+#[path = "arrow_name_tests.rs"]
+mod arrow_name_tests;
+mod profile;
+mod shared_traits;
 
-    fn ts_language(&self) -> tree_sitter::Language {
-        tree_sitter_typescript::LANGUAGE_TSX.into()
-    }
-
-    fn walk(&self, root: tree_sitter::Node, src: &[u8], file_id: u32, module_name: &str) -> Walked {
-        traversal::walk(root, src, file_id, module_name)
-    }
-}
-
-// TS and TSX share everything except the language info and the underlying
-// tree-sitter grammar, so the rest of the trait impls are identical and
-// delegated to a single generic helper. The macro equivalent used to
-// duplicate this; the duplication is gone.
-macro_rules! impl_ts_traits {
-    ($name:ident) => {
-        impl ModuleProfile for $name {
-            fn root_for(&self, file: &Path) -> PathBuf {
-                roots::root_for(file)
-            }
-
-            fn module_name(&self, file: &Path, root: &Path) -> String {
-                roots::module_name(file, root)
-            }
-
-            fn is_package_index(&self, file: &Path) -> bool {
-                roots::is_package_index(file)
-            }
-
-            fn containing_package(&self, module_name: &str, is_index: bool) -> String {
-                resolve::containing_package(module_name, is_index)
-            }
-
-            fn resolve_target(
-                &self,
-                import: &ImportContext,
-                _importer_package: &str,
-                file: &Path,
-                root: &Path,
-                resolution_cache: &mut crate::profiles::ResolutionCache,
-            ) -> String {
-                paths::resolve_target(resolution_cache, import, file, root)
-            }
-
-            fn disambiguated_module_name(
-                &self,
-                file: &Path,
-                workspace_root: &Path,
-                _base: &str,
-            ) -> String {
-                roots::module_name(file, workspace_root)
-            }
-
-            fn submodule_candidate(&self, _target: &str, _symbol: &str) -> Option<String> {
-                None
-            }
-
-            fn is_containment(&self, _importer: &str, _target: &str) -> bool {
-                false
-            }
-        }
-
-        impl DeadCodeProfile for $name {
-            fn classify_decorator(
-                &self,
-                paths: Option<&Vec<String>>,
-                user_entrypoints: &HashSet<String>,
-            ) -> crate::profiles::DecoratorClass {
-                deadcode::classify(paths, user_entrypoints)
-            }
-
-            fn is_conventionally_private(&self, symbol: &str) -> bool {
-                deadcode::is_conventionally_private(symbol)
-            }
-
-            fn is_entry_file_stem(&self, stem: &str) -> bool {
-                deadcode::is_entry_file_stem(stem)
-            }
-
-            fn dead_code_defaults(&self) -> crate::profiles::DeadCodeDefaults {
-                deadcode::typescript_defaults()
-            }
-
-            fn entry_modules(&self, _project_root: &Path) -> Vec<String> {
-                Vec::new()
-            }
-        }
-
-        impl PerformanceProfile for $name {
-            fn receiver_root<'a>(&self, receiver: &'a str) -> &'a str {
-                performance::receiver_root(receiver)
-            }
-
-            fn is_mutating_call(&self, method: &str) -> bool {
-                performance::is_mutating_call(method)
-            }
-
-            fn is_bounded_loop(&self, subject: &str) -> bool {
-                performance::is_bounded_loop(subject)
-            }
-
-            fn is_external_loop_call(
-                &self,
-                method: &str,
-                receiver: &str,
-                receiver_type: Option<&str>,
-                loops: &[crate::spine::ir::PerfLine],
-            ) -> bool {
-                performance::is_external_loop_call(method, receiver, receiver_type, loops)
-            }
-        }
-
-        impl TypeVocabularyProfile for $name {
-            fn loose_kind(
-                &self,
-                annotation: &str,
-            ) -> Option<crate::profiles::typevocab::LooseTypeKind> {
-                typevocab::loose_kind(annotation)
-            }
-
-            fn is_bool(&self, annotation: &str) -> bool {
-                typevocab::is_bool(annotation)
-            }
-
-            fn is_dictish(&self, annotation: &str) -> bool {
-                typevocab::is_dictish(annotation)
-            }
-
-            fn has_domain_model(&self, annotation: &str) -> bool {
-                typevocab::has_domain_model(annotation)
-            }
-
-            fn is_primitive_scalar_alias(&self, annotation: &str) -> bool {
-                typevocab::is_primitive_scalar_alias(annotation)
-            }
-        }
-    };
-}
-
-impl_ts_traits!(TsProfile);
-impl_ts_traits!(TsxProfile);
+pub use profile::{TsProfile, TsxProfile};
 
 #[cfg(test)]
 mod tests;

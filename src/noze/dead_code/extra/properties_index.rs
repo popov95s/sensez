@@ -28,6 +28,16 @@ impl ClassIndex {
         out
     }
 
+    /// True when `class` names a base or interface outside the scan.
+    pub(super) fn has_external_base(&self, class: &str) -> bool {
+        self.bases.get(class).is_some_and(|bases| {
+            bases
+                .iter()
+                .flat_map(|base| type_parts(base))
+                .any(|part| !self.names.contains_key(part))
+        })
+    }
+
     fn collect_descendants(&self, class: &str, seen: &mut HashSet<String>, out: &mut Vec<String>) {
         let Some(children) = self.children.get(class) else {
             return;
@@ -106,31 +116,5 @@ fn child_index(index: &ClassIndex) -> HashMap<String, Vec<String>> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn type_parts_extracts_identifier_segments() {
-        let found: Vec<_> = type_parts(
-            "typing.Optional['pkg.models.Foo'] | crate::domain::Thing | React.Component<Props>",
-        )
-        .collect();
-
-        assert_eq!(
-            found,
-            vec![
-                "Optional",
-                "typing",
-                "Foo",
-                "models",
-                "pkg",
-                "crate",
-                "domain",
-                "Thing",
-                "Component",
-                "React",
-                "Props"
-            ]
-        );
-    }
-}
+#[path = "properties_index_tests.rs"]
+mod tests;

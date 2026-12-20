@@ -1,34 +1,33 @@
-//! Pre-order AST traversal: emits the genericized token stream + spans, and
-//! extracts imports/declarations while tracking an explicit lexical scope stack.
+//! Pre-order AST traversal emitting tokens, spans, imports and declarations.
 
-use super::{imports, lexeme, scope, symbols, tokens as token_map, typehints, units};
+use super::{imports, lexeme, nested, scope, symbols, tokens as token_map, typehints, units};
 use crate::profiles::lexeme::BoundNames;
+use crate::profiles::node_names::NodeNames;
 use crate::profiles::walk::{
     self, credit_attr_with_base_path, credit_name, credit_string, declare, emit_mapped,
     register_method, Scope,
 };
 use crate::spine::ir::ImportPhase;
 use crate::spine::ir::Walked;
-use crate::spine::ir::{record_attr, SymbolKind};
+use crate::spine::ir::{record_attr, FileId, SymbolKind};
 use tree_sitter::Node;
 
 /// Walk `root` pre-order, producing tokens/spans/imports for the file.
-pub fn walk(root: Node, src: &[u8], file_id: u32, module_name: &str) -> Walked {
+pub fn walk(root: Node, src: &[u8], file_id: FileId, module_name: &str) -> Walked {
     walk::run_with_method_attrs(root, src, file_id, module_name, visit)
 }
 
 fn visit(
     node: Node,
     src: &[u8],
-    file_id: u32,
+    file_id: FileId,
     module_name: &str,
     scope: &mut Vec<Scope>,
     fn_bounds: &mut Vec<BoundNames>,
     out: &mut Walked,
 ) {
-    let kind = node.kind();
+    let kind = node.kind_name();
 
-    // Imports are extracted, never descended into (keeps the token stream clean).
     if token_map::is_import(kind) {
         let enclosing = scope.last().map(|s| s.name.as_str());
         let phase = if is_under_type_checking_guard(node, src) {
@@ -42,12 +41,10 @@ fn visit(
         return;
     }
 
-    // Docstrings (and any bare string statement) are documentation, not logic.
-    // Under `eyez`, capture them for docs search before skipping token emission.
     if matches!(kind, "string" | "concatenated_string")
         && node
             .parent()
-            .is_some_and(|p| p.kind() == "expression_statement")
+            .is_some_and(|p| p.kind_name() == "expression_statement")
     {
         #[cfg(feature = "eyez")]
         if crate::eyez::capture::python::is_docstring(node) {
@@ -57,10 +54,14 @@ fn visit(
         return;
     }
 
-    // Comments never map to a structural token (`map_kind` returns `None`), so
-    // capturing their text here cannot affect duplication either.
     if kind == "comment" {
-        walk::record_comment_span(out, node);
+        walk::record_comment_span(
+            out,
+            node,
+            node.parent(),
+            src,
+            &super::comment_syntax::COMMENT_SYNTAX,
+        );
         #[cfg(feature = "eyez")]
         {
             let scope_path: Vec<&str> = scope.iter().map(|s| s.name.as_str()).collect();
@@ -79,8 +80,6 @@ fn visit(
         lexeme::code,
     );
 
-    // Count identifier occurrences and `obj.attr` accesses per base identifier,
-    // so `crud.fetch(...)` can be credited to the module `crud` was bound to.
     if kind == "identifier" {
         credit_name(out, node, src);
     }
@@ -89,10 +88,6 @@ fn visit(
         credit_call_result_attr(out, node, src);
     }
 
-    // f-string interpolations hold real expressions. Credit identifier and
-    // attribute usage inside them so a function called only from an f-string
-    // isn't flagged dead — but emit no tokens (string internals must stay out
-    // of the duplication stream, and `is_leaf` still stops normal descent).
     if kind == "string" || kind == "concatenated_string" {
         if let Some(value) = symbols::string_value(node, src) {
             credit_string(out, &value);
@@ -102,24 +97,14 @@ fn visit(
 
     record_declarations(node, src, kind, scope, out);
 
-    // Per-unit structural summaries for the design-smell pillar. `scope` still
-    // reflects the *enclosing* scope here (the current node is pushed below),
-    // so a function directly inside a class is a method.
     if kind == "function_definition" {
-        let is_method = scope.last().is_some_and(|s| s.is_class);
-        let mut unit = units::analyze_function(node, src, is_method);
-        if let Some(enclosing) = scope.last().filter(|s| !s.is_class) {
-            unit.is_nested = true;
-            unit.parent = enclosing.name.clone();
-        }
-        unit.review_risks.is_test_case = !unit.is_nested && unit.name.starts_with("test_");
-        out.units.functions.push(unit);
+        record_function_unit(node, src, scope, fn_bounds, out);
     } else if kind == "class_definition" {
         out.units.classes.push(units::analyze_class(node, src));
     }
 
-    // Type hints are collected inline; pruned subtrees contain no annotations.
     match kind {
+        "call" => super::mock_targets::record(node, src, &mut out.units.mock_targets),
         "function_definition" => typehints::record_function(node, src, &mut out.units.type_hints),
         "assignment" if !scope.last().is_some_and(|s| s.is_class) => {
             if scope.is_empty() {
@@ -140,16 +125,15 @@ fn visit(
     let opened = token_map::is_scope(kind);
     if opened {
         let name = node
-            .child_by_field_name("name")
+            .field("name")
             .and_then(|n| n.utf8_text(src).ok())
-            .unwrap_or("<anon>")
+            .unwrap_or(crate::spine::ir::ANONYMOUS)
             .to_string();
         scope.push(Scope {
             name,
             is_class: kind == "class_definition",
         });
     }
-    // A function opens a new local-variable scope for lexeme normalization.
     let opened_fn = kind == "function_definition";
     if opened_fn {
         fn_bounds.push(scope::bound_names(node, src));
@@ -168,21 +152,36 @@ fn visit(
     }
 }
 
+// Kept out of `visit` so the large unit never sits in each recursive frame.
+#[inline(never)]
+fn record_function_unit(
+    node: Node,
+    src: &[u8],
+    scope: &[Scope],
+    fn_bounds: &[BoundNames],
+    out: &mut Walked,
+) {
+    let is_method = scope.last().is_some_and(|s| s.is_class);
+    let mut unit = units::analyze_function(node, src, is_method);
+    if let Some(enclosing) = scope.last().filter(|s| !s.is_class) {
+        nested::record(&mut unit, node, src, &enclosing.name, fn_bounds.last());
+    }
+    unit.review_risks.is_test_case = !unit.is_nested && unit.name.starts_with("test_");
+    out.units.functions.push(unit);
+}
+
 fn credit_call_result_attr(out: &mut Walked, node: Node, src: &[u8]) {
-    let Some(attr) = node
-        .child_by_field_name("attribute")
-        .and_then(|n| n.utf8_text(src).ok())
-    else {
+    let Some(attr) = node.field("attribute").and_then(|n| n.utf8_text(src).ok()) else {
         return;
     };
     let Some(call) = node
-        .child_by_field_name("object")
-        .filter(|object| object.kind() == "call")
+        .field("object")
+        .filter(|object| object.kind_name() == "call")
     else {
         return;
     };
     let Some(func) = call
-        .child_by_field_name("function")
+        .field("function")
         .and_then(|func| callable_name(func, src))
     else {
         return;
@@ -192,19 +191,18 @@ fn credit_call_result_attr(out: &mut Walked, node: Node, src: &[u8]) {
 
 fn callable_name<'a>(node: Node, src: &'a [u8]) -> Option<&'a str> {
     let text = node.utf8_text(src).ok()?;
-    match node.kind() {
+    match node.kind_name() {
         "identifier" => Some(text),
         "attribute" => text.rsplit('.').next(),
         _ => None,
     }
 }
 
-/// Usage-only mini-walk over a string's `interpolation` subtrees: bump
-/// identifier counts and record attribute accesses, nothing else.
+/// Usage-only walk over a string's `interpolation` subtrees.
 fn credit_interpolations(node: Node, src: &[u8], out: &mut Walked) {
     let mut cursor = node.walk();
     for child in node.named_children(&mut cursor) {
-        match child.kind() {
+        match child.kind_name() {
             "identifier" => credit_name(out, child, src),
             "attribute" => {
                 credit_attr_with_base_path(out, child, src, "object", "attribute");
@@ -218,9 +216,9 @@ fn credit_interpolations(node: Node, src: &[u8], out: &mut Walked) {
 fn is_under_type_checking_guard(node: Node, src: &[u8]) -> bool {
     let mut parent = node.parent();
     while let Some(ancestor) = parent {
-        if ancestor.kind() == "if_statement"
+        if ancestor.kind_name() == "if_statement"
             && ancestor
-                .child_by_field_name("condition")
+                .field("condition")
                 .and_then(|n| n.utf8_text(src).ok())
                 .is_some_and(is_type_checking_condition)
         {
@@ -238,7 +236,6 @@ fn is_type_checking_condition(text: &str) -> bool {
 
 /// Record top-level declarations and class methods.
 fn record_declarations(node: Node, src: &[u8], kind: &str, scope: &[Scope], out: &mut Walked) {
-    // A function defined directly inside a class is a method.
     if kind == "function_definition" && scope.last().is_some_and(|s| s.is_class) {
         if let Some(name) = symbols::def_name(node, src) {
             register_method(out, name, node.start_position().row + 1);
@@ -274,7 +271,7 @@ fn record_declarations(node: Node, src: &[u8], kind: &str, scope: &[Scope], out:
             out.symbols.dunder_all = Some(all);
         }
     } else if kind == "decorated_definition" {
-        if let Some(def) = node.child_by_field_name("definition") {
+        if let Some(def) = node.field("definition") {
             if let Some(name) = symbols::def_name(def, src) {
                 out.symbols
                     .decorators

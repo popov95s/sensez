@@ -1,243 +1,31 @@
 //! Pillar 1: copy-paste duplication via a generalized suffix array.
-//!
-//! Each file is reduced to a stream of **lexeme codes** (see `parser::lexeme`):
-//! real names/methods/types/literals/operators are kept, and only
-//! function-local variables collapse to one code. So clones are runs of code
-//! that's genuinely the same (same calls, same constants), tolerant of local
-//! variable renames — Type-2 with minimal normalization. Files are flattened
-//! into one master buffer ([`flatten`]); a suffix array + LCP yield n-way
-//! groups ([`clones`]), optionally gap-stitched ([`gapped`]); occurrences are
-//! mapped back to file/line ranges, de-overlapped, de-duped, and ranked.
 
+mod advice;
 mod class_shapes;
 mod clones;
+mod consolidate;
+mod detect;
+mod file_units;
 mod flatten;
+#[cfg(test)]
+mod gap_tests;
 mod gapped;
+mod lexeme_similarity;
 mod near_miss;
+mod occurrences;
+mod open_tail;
+#[cfg(test)]
+mod range_tests;
 #[cfg(feature = "eyez")]
 mod semantic;
 #[cfg(test)]
-mod test_support;
-
-use crate::config::model::Duplication;
-use crate::globs::build_globset;
-use crate::report::{ActionLevel, CloneClass, CloneOccurrence};
-use crate::spine::parser::tokens::TokenSpan;
-use crate::spine::parser::{FunctionUnit, ParsedFile};
-use globset::GlobSet;
-use rayon::prelude::*;
-use rustc_hash::FxHashSet;
-use std::collections::BTreeMap;
-use std::path::Path;
-
-pub(super) fn top_level_functions(file: &ParsedFile) -> Vec<&FunctionUnit> {
-    file.walked
-        .units
-        .functions
-        .iter()
-        .filter(|func| !func.is_nested)
-        .collect()
-}
-
-pub(super) fn span_index_range(
-    file: &ParsedFile,
-    start_line: usize,
-    end_line: usize,
-) -> std::ops::Range<usize> {
-    let spans = &file.walked.syntax.spans;
-    let row = |span: &TokenSpan| span.start_row as usize;
-    let lo = spans.partition_point(|span| row(span) < start_line);
-    let hi = spans.partition_point(|span| row(span) <= end_line);
-    lo..hi.max(lo)
-}
+pub(crate) mod test_support;
 
 #[cfg(test)]
-pub fn detect(files: &[ParsedFile], config: &Duplication) -> Vec<CloneClass> {
-    detect_with_root(files, config, None)
-}
-
-/// Detect duplication per the config (path excludes, threshold, gap stitching).
-///
-/// Files are partitioned by language before flattening: the master token buffer
-/// uses a shared code alphabet, so mixing languages would let a Python and a JS
-/// function of the same control-flow shape match as a "clone". Detecting within
-/// each language cohort keeps clones meaningful and lets each partition map its
-/// occurrences back through its own file slice.
-pub fn detect_with_root(
-    files: &[ParsedFile],
-    config: &Duplication,
-    root: Option<&Path>,
-) -> Vec<CloneClass> {
-    if files.is_empty() || config.threshold == 0 {
-        return Vec::new();
-    }
-    // Exclude tests/migrations from the corpus (kept in the graph elsewhere).
-    let excluded = build_globset(&config.exclude).unwrap_or_else(|_| GlobSet::empty());
-    let kept: Vec<&ParsedFile> = files
-        .iter()
-        .filter(|f| !excluded.is_match(&f.path))
-        .collect();
-
-    let mut by_language: BTreeMap<crate::spine::ir::Language, Vec<&ParsedFile>> = BTreeMap::new();
-    for file in &kept {
-        by_language.entry(file.language).or_default().push(*file);
-    }
-
-    let partitions: Vec<_> = by_language.into_values().collect();
-    let (mut out, class_shapes) = rayon::join(
-        || {
-            partitions
-                .into_par_iter()
-                .flat_map_iter(|partition| detect_partition(&partition, config, root))
-                .collect::<Vec<_>>()
-        },
-        || {
-            class_shapes::detect(
-                &kept,
-                config.class_name_duplicates,
-                config.class_property_overlap_min,
-            )
-        },
-    );
-    out.extend(class_shapes);
-    // Rank by impact: long clones with many occurrences first.
-    out.sort_by_key(|c| {
-        (
-            super::action_rank(c.action),
-            std::cmp::Reverse(c.token_length * c.occurrences.len()),
-        )
-    });
-    out
-}
-
-/// Run the suffix-array clone pipeline over one single-language file cohort.
-fn detect_partition(
-    kept: &[&ParsedFile],
-    config: &Duplication,
-    _root: Option<&Path>,
-) -> Vec<CloneClass> {
-    let mut seen: FxHashSet<u64> = FxHashSet::default();
-    let mut out: Vec<CloneClass> = Vec::new();
-    let mut master = flatten::build(kept);
-    let groups = clones::extract(&mut master, config.threshold);
-    let clusters = gapped::stitch(groups, &master.spans, config.max_gap);
-
-    for cluster in clusters {
-        let cluster_occurrences: Vec<CloneOccurrence> = cluster
-            .occ
-            .iter()
-            .filter_map(|&(start, end)| occurrence(kept, &master.spans, start, end))
-            .collect();
-        let cluster_occurrences = suppress_overlaps(cluster_occurrences);
-        if cluster_occurrences.len() < 2 {
-            continue; // a clone needs >= 2 distinct, non-overlapping locations
-        }
-        if !seen.insert(dedup_key(&cluster_occurrences, cluster.matched)) {
-            continue;
-        }
-        out.push(CloneClass {
-            action: ActionLevel::Advisory,
-            token_length: cluster.matched,
-            occurrences: cluster_occurrences,
-            hint: None,
-        });
-    }
-
-    // Opt-in: consistent-rename near-miss clones (function granularity). Routed
-    // through the same dedup so a near-miss already covered as an exact clone
-    // doesn't double-report.
-    if config.near_miss {
-        for class in near_miss::detect(kept, config.threshold) {
-            let near_miss_occurrences = suppress_overlaps(class.occurrences);
-            if near_miss_occurrences.len() < 2 {
-                continue;
-            }
-            if !seen.insert(dedup_key(&near_miss_occurrences, class.token_length)) {
-                continue;
-            }
-            out.push(CloneClass {
-                action: ActionLevel::Advisory,
-                occurrences: near_miss_occurrences,
-                ..class
-            });
-        }
-    }
-
-    #[cfg(feature = "eyez")]
-    for class in semantic::detect(kept, &config.semantic, _root) {
-        let semantic_occurrences = suppress_overlaps(class.occurrences);
-        if semantic_occurrences.len() < 2 {
-            continue;
-        }
-        if !seen.insert(dedup_key(&semantic_occurrences, class.token_length)) {
-            continue;
-        }
-        out.push(CloneClass {
-            action: ActionLevel::Advisory,
-            occurrences: semantic_occurrences,
-            ..class
-        });
-    }
-
-    out
-}
-
-/// Map a master-buffer token range `[start, end)` to a concrete file/line span.
-fn occurrence(
-    files: &[&ParsedFile],
-    spans: &[TokenSpan],
-    start: usize,
-    end: usize,
-) -> Option<CloneOccurrence> {
-    let first = spans.get(start)?;
-    let last = spans.get(end.saturating_sub(1))?;
-    if first.file_id == flatten::NON_TOKEN || last.file_id == flatten::NON_TOKEN {
-        return None; // defensive: matches never span separators
-    }
-    let file = files.get(first.file_id as usize)?.path.clone();
-    Some(CloneOccurrence {
-        file,
-        start_row: first.start_row as usize,
-        end_row: last.end_row as usize,
-    })
-}
-
-/// Drop occurrences that overlap an already-kept one in the same file.
-///
-/// Sorted by `(file, start_row)`, kept occurrences are disjoint and increasing,
-/// so the only one a candidate can overlap is the most recently kept — making
-/// this O(k) rather than O(k²) (which blew up on a pattern repeated thousands
-/// of times).
-fn suppress_overlaps(mut occ: Vec<CloneOccurrence>) -> Vec<CloneOccurrence> {
-    occ.sort_by(|a, b| (a.file.as_path(), a.start_row).cmp(&(b.file.as_path(), b.start_row)));
-    let mut kept: Vec<CloneOccurrence> = Vec::new();
-    for o in occ {
-        let overlaps = kept
-            .last()
-            .is_some_and(|k| k.file == o.file && o.start_row <= k.end_row);
-        if !overlaps {
-            kept.push(o);
-        }
-    }
-    kept
-}
-
-/// Order-independent key so the same clone class is reported once.
-///
-/// Folds each occurrence's `(file, start_row)` into a `u64` and combines them
-/// commutatively (XOR of per-occurrence hashes) so location order doesn't
-/// matter — no sorting, no `String` allocation in this per-class hot loop
-/// (which previously blew up on patterns repeated thousands of times). `len` is
-/// mixed in so clones differing only in matched length stay distinct.
-fn dedup_key(occ: &[CloneOccurrence], len: usize) -> u64 {
-    use std::hash::{Hash, Hasher};
-    let combined = occ.iter().fold(0u64, |acc, o| {
-        let mut h = rustc_hash::FxHasher::default();
-        (o.file.as_path(), o.start_row).hash(&mut h);
-        acc ^ h.finish()
-    });
-    combined.rotate_left(1) ^ (len as u64)
-}
+pub use detect::detect;
+pub use detect::detect_with_root;
+pub(super) use file_units::{span_index_range, top_level_functions};
+pub(crate) use lexeme_similarity::{function_lexemes, length_ceiling_percent, similarity_percent};
 
 #[cfg(test)]
 mod tests;

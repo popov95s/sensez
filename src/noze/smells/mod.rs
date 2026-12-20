@@ -1,231 +1,79 @@
 //! Pillar 5: design-smell detection.
-//!
-//! File-local smells (complexity, size, structure, cohesion, type-assisted
-//! coupling) read only a [`ParsedFile`] and run in parallel. Cross-file smells
-//! (data clumps) aggregate over every function, and graph-metric smells
-//! (shotgun-surgery hazard, god module, instability) read the dependency graph.
 
 mod clumps;
 mod cohesion;
 mod complexity;
+mod context;
 mod coupling;
+mod dependency_reimplementation;
+mod detect;
+mod exclusive_paths;
+mod external_vocab;
+mod finalize;
+mod finding;
+mod fixture_echo;
 mod graphy;
+mod implicit_schema;
 mod inherit;
+mod lines;
+mod loose_fields;
+mod magic_string;
+mod measure;
+mod mock_modules;
+mod mocked_subject;
 mod mutation;
+mod name_promise;
+mod name_promise_writes;
 mod performance;
 mod review_risks;
+mod sibling_helpers;
 mod size;
 mod structural;
+mod stub_shipped;
+mod swallowed_error;
+mod type_escape;
 mod typing;
 mod union_find;
 
 #[cfg(test)]
 mod cohesion_tests;
 #[cfg(test)]
+mod coupling_tests;
+#[cfg(test)]
+mod defensive_code_tests;
+#[cfg(test)]
+mod dependency_reimplementation_tests;
+#[cfg(test)]
+mod fixture_echo_tests;
+#[cfg(test)]
+mod god_module_tests;
+#[cfg(test)]
 mod graph_tests;
+#[cfg(test)]
+mod mocked_subject_tests;
 #[cfg(test)]
 mod review_risks_tests;
 #[cfg(test)]
 mod schema_tests;
+#[cfg(test)]
+mod sibling_helpers_tests;
+#[cfg(test)]
+mod structural_tests;
+#[cfg(test)]
+mod stub_shipped_tests;
+#[cfg(test)]
+mod test_oracle_tests;
+#[cfg(test)]
+pub(crate) mod test_support;
+#[cfg(test)]
+mod type_escape_tests;
 
-use crate::config::smells::{SmellConfig, Smells};
-use crate::globs::build_globset;
-use crate::profiles::{registry, TypeVocabularyProfile};
-use crate::report::{ActionLevel, Severity, SmellFinding, SmellKind};
-use crate::spine::graph::CodebaseGraph;
-use crate::spine::ir::Language;
-use crate::spine::ir::{FunctionUnit, TypeHints};
-use crate::spine::parser::ParsedFile;
-use globset::GlobSet;
-use rayon::prelude::*;
-use std::collections::{HashMap, HashSet};
-use std::path::Path;
-
-/// Per-file context every smell detector needs: the path (for finding
-/// anchors), the language (for type-vocab + structure-target messages), and
-/// the type-hint table (for type-assisted smells). Bundling these into one
-/// struct trims the per-detector argument list and makes it clear that
-/// "function-local" detectors do not, in fact, get access to the graph.
-pub(super) struct SmellContext<'a> {
-    pub path: &'a Path,
-    pub language: Language,
-    pub type_hints: &'a TypeHints,
-    pub type_vocabulary: &'static dyn TypeVocabularyProfile,
-    pub test_source: bool,
-}
-
-impl<'a> SmellContext<'a> {
-    pub fn from_file(file: &'a ParsedFile) -> Self {
-        Self {
-            path: &file.path,
-            language: file.language,
-            type_hints: &file.walked.units.type_hints,
-            type_vocabulary: registry::type_vocabulary(file.language),
-            test_source: registry::is_test_source(file.language, &file.path),
-        }
-    }
-}
-
-/// Detect every enabled smell across the corpus. Each file is analyzed with the
-/// knob set resolved for its language ([`SmellConfig::for_language`]).
-pub fn detect(files: &[ParsedFile], graph: &CodebaseGraph, cfg: &SmellConfig) -> Vec<SmellFinding> {
-    if !cfg.enabled {
-        return Vec::new();
-    }
-    let excluded = build_globset(&cfg.exclude).unwrap_or_else(|_| GlobSet::empty());
-    let kept: Vec<&ParsedFile> = files
-        .iter()
-        .filter(|f| !excluded.is_match(&f.path))
-        .collect();
-
-    let mut out: Vec<SmellFinding> = kept
-        .par_iter()
-        .flat_map(|f| detect_local(f, cfg.for_language(f.language)))
-        .collect();
-
-    // Test files are excluded from ordinary smell analysis by the baseline.
-    // Let the opt-in test rule inspect them while honoring user exclusions.
-    let explicit = build_globset(&cfg.explicit_exclude).unwrap_or_else(|_| GlobSet::empty());
-    out.extend(
-        files
-            .iter()
-            .filter(|file| excluded.is_match(&file.path) && !explicit.is_match(&file.path))
-            .flat_map(|file| {
-                let settings = cfg.for_language(file.language);
-                if settings.disabled.contains(&SmellKind::WeakTestOracle) {
-                    return Vec::new();
-                }
-                let ctx = SmellContext::from_file(file);
-                let mut findings =
-                    review_risks::detect_test_oracles(&ctx, &file.walked.units.functions);
-                for finding in &mut findings {
-                    if let Some(action) = settings.actions.get(&finding.kind) {
-                        finding.action = *action;
-                    }
-                }
-                fill_spans(file, &mut findings);
-                findings
-            }),
-    );
-
-    out.extend(clumps::detect(&kept, cfg));
-    out.extend(graphy::detect(graph, cfg));
-    apply_rule_actions(&mut out, &kept, cfg);
-    out
-}
-
-/// All smells computable from a single file (no graph, no cross-file data),
-/// using the already-resolved per-language knob set. This is the set a future
-/// live/in-editor mode would run per buffer.
-pub fn detect_local(file: &ParsedFile, cfg: &Smells) -> Vec<SmellFinding> {
-    let ctx = SmellContext::from_file(file);
-    let metrics: &[FunctionUnit] = &file.walked.units.functions;
-
-    let mut out = Vec::new();
-    let classes = file.walked.units.classes.as_slice();
-    let usage = coupling::UsageFacts {
-        attribute_accesses: &file.walked.usage.attribute_accesses,
-    };
-    let locals: HashSet<&str> = classes.iter().map(|c| c.name.as_str()).collect();
-    complexity::detect(&ctx, metrics, cfg, &mut out);
-    size::detect(&ctx, metrics, cfg, classes, &mut out);
-    structural::detect(&ctx, metrics, cfg, &mut out);
-    cohesion::detect(&ctx, metrics, classes, &mut out);
-    review_risks::detect(&ctx, metrics, classes, cfg, &mut out);
-    coupling::detect(&ctx, metrics, &usage, &locals, cfg, &mut out);
-    inherit::detect(&ctx, classes, cfg, &mut out);
-    typing::detect(&ctx, metrics, cfg, &mut out);
-    mutation::detect(&ctx, metrics, cfg, &mut out);
-    out.extend(performance::detect(&ctx, metrics, cfg));
-    // Uniform per-smell on/off: drop any kind disabled for this language.
-    if !cfg.disabled.is_empty() {
-        out.retain(|f| !cfg.disabled.contains(&f.kind));
-    }
-    for finding in &mut out {
-        if let Some(action) = cfg.actions.get(&finding.kind) {
-            finding.action = *action;
-        }
-    }
-    fill_spans(file, &mut out);
-    out
-}
-
-fn apply_rule_actions(findings: &mut [SmellFinding], files: &[&ParsedFile], cfg: &SmellConfig) {
-    let by_path: HashMap<_, _> = files
-        .iter()
-        .map(|file| (file.path.as_path(), file.language))
-        .collect();
-    for finding in findings {
-        let Some(language) = by_path.get(finding.file.as_path()) else {
-            continue;
-        };
-        if let Some(action) = cfg.for_language(*language).actions.get(&finding.kind) {
-            finding.action = *action;
-        }
-    }
-}
-
-/// Fill each file-local finding's `end_line` from the span of the function or
-/// class it anchors to (anchor `line` == the unit's `start_line`), enabling
-/// body-aware `--diff` scoping. A finding whose anchor matches no unit keeps
-/// `end_line == line` (single-line scope).
-fn fill_spans(file: &ParsedFile, out: &mut [SmellFinding]) {
-    let mut span: HashMap<usize, usize> = HashMap::new();
-    for f in &file.walked.units.functions {
-        span.insert(f.start_line, f.end_line);
-    }
-    for c in &file.walked.units.classes {
-        span.entry(c.start_line).or_insert(c.end_line);
-    }
-    for finding in out.iter_mut() {
-        if finding.end_line == 0 {
-            finding.end_line = span.get(&finding.line).copied().unwrap_or(finding.line);
-        }
-    }
-}
-
-/// Construct a finding (keeps the per-smell call sites terse).
-#[allow(clippy::too_many_arguments)]
-pub(super) fn make(
-    kind: SmellKind,
-    message: String,
-    file: &Path,
-    line: usize,
-    symbol: &str,
-    severity: Severity,
-    metric: u32,
-    threshold: u32,
-) -> SmellFinding {
-    SmellFinding {
-        action: ActionLevel::from_severity(severity),
-        kind,
-        message,
-        file: file.to_path_buf(),
-        line,
-        end_line: 0, // filled per file by `fill_spans` (0 => anchor-line scope)
-        symbol: symbol.to_string(),
-        severity,
-        metric,
-        threshold,
-        reason: String::new(),
-    }
-}
-
-pub(super) fn structure_target(language: Language) -> &'static str {
-    match language {
-        Language::Python => "a dataclass or model",
-        Language::JavaScript | Language::TypeScript => "a typed object or interface",
-        Language::Rust => "a struct",
-    }
-}
-
-pub(super) fn grouped_value_target(language: Language) -> &'static str {
-    match language {
-        Language::Python => "a NamedTuple or dataclass",
-        Language::JavaScript | Language::TypeScript => "a typed object or tuple shape",
-        Language::Rust => "a struct",
-    }
-}
+pub(super) use context::SmellContext;
+pub use detect::detect;
+#[cfg(test)]
+pub use detect::detect_local;
+pub(super) use finding::make;
+use measure::Measure;
 
 #[cfg(test)]
 mod comments_tests;
@@ -234,10 +82,32 @@ mod determinism_tests;
 #[cfg(test)]
 mod discipline_tests;
 #[cfg(test)]
+mod line_anchor_tests;
+#[cfg(test)]
+mod literal_membership_tests;
+#[cfg(test)]
+mod loop_frame_tests;
+#[cfg(test)]
+mod loose_typing_tests;
+#[cfg(test)]
+mod magic_string_sink_tests;
+#[cfg(test)]
+mod magic_string_tests;
+#[cfg(test)]
+mod message_chain_tests;
+#[cfg(test)]
+mod mutated_parameter_tests;
+#[cfg(test)]
+mod name_promise_tests;
+#[cfg(test)]
 mod nested_if_tests;
 #[cfg(test)]
 mod nested_ternary_tests;
 #[cfg(test)]
 mod performance_tests;
+#[cfg(test)]
+mod repeated_iteration_tests;
+#[cfg(test)]
+mod swallowed_error_tests;
 #[cfg(test)]
 mod tests;

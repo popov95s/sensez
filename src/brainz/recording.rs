@@ -1,7 +1,9 @@
 //! Event recording entry points for scans, searches, gates, and human verdicts.
 
 use super::events::{Event, Origin};
+use super::fingerprint::{Detector, Pillar};
 use super::hub::{self, Baseline};
+use super::verdict::TriageVerdict;
 use super::{aging, fingerprint, store, triage};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -10,6 +12,7 @@ use std::time::Duration;
 
 pub fn record_scan(
     root: &Path,
+    branch: Option<&str>,
     report: &Value,
     elapsed: Duration,
     threshold: Option<usize>,
@@ -33,11 +36,11 @@ pub fn record_scan(
         .map(|c| c.signature());
     let current = fingerprint::fingerprints(report);
     let now = hub::now();
-    let (resolved, reintroduced) = if let Some(branch) = hub::branch_key(root) {
+    let (resolved, reintroduced) = if let Some(branch) = branch {
         let ignore = triage::ignored_keys(&triage::load(root));
         let mut resolved = BTreeMap::new();
         let mut reintroduced = BTreeMap::new();
-        if let Err(err) = store::update_fingerprints(root, &branch, now, |previous, history| {
+        if let Err(err) = store::update_fingerprints(root, branch, now, |previous, history| {
             let aging = aging::age(&previous, &current, &history, now, &ignore);
             resolved = aging.resolved;
             reintroduced = aging.reintroduced;
@@ -51,7 +54,7 @@ pub fn record_scan(
                 ts: now,
                 ms: elapsed.as_millis() as u64,
                 threshold,
-                branch,
+                branch: branch.to_string(),
                 source_state: hub::observed_source_state(root),
             },
         );
@@ -59,7 +62,7 @@ pub fn record_scan(
     } else {
         (BTreeMap::new(), BTreeMap::new())
     };
-    hub::push(root, move |session, branch, stamp| Event::Scan {
+    hub::push_on(root, branch, move |session, branch, stamp| Event::Scan {
         ts: now,
         session,
         branch,
@@ -77,24 +80,24 @@ pub fn record_scan(
 
 pub fn triage_finding(
     root: &Path,
-    pillar: &str,
+    pillar: Pillar,
     pattern: &str,
-    verdict: &str,
+    verdict: TriageVerdict,
     note: Option<String>,
 ) -> anyhow::Result<Vec<String>> {
     let branch = hub::branch_key(root)
         .ok_or_else(|| anyhow::anyhow!("triage requires a named git branch"))?;
     let marked = triage::mark(root, &branch, pillar, pattern, verdict, note.clone())?;
-    if verdict != "clear" {
-        let mut by_detector: BTreeMap<String, u64> = BTreeMap::new();
-        for (_, detector) in &marked {
-            *by_detector.entry(detector.clone()).or_default() += 1;
+    if verdict != TriageVerdict::Clear {
+        let mut by_detector: BTreeMap<&Detector, u64> = BTreeMap::new();
+        for found in &marked {
+            *by_detector.entry(&found.detector).or_default() += 1;
         }
         for (detector, count) in by_detector {
-            record_outcome(root, &detector, verdict, count, note.clone());
+            record_outcome(root, detector, verdict, count, note.clone());
         }
     }
-    Ok(marked.into_iter().map(|(label, _)| label).collect())
+    Ok(marked.into_iter().map(|found| found.label).collect())
 }
 
 #[cfg(feature = "eyez")]
@@ -123,86 +126,43 @@ pub fn record_search(
     });
 }
 
-pub fn record_gate_block(root: &Path, scope: Option<&str>, report: &Value) {
+pub fn record_gate_block(root: &Path, branch: Option<&str>, scope: Option<&str>, report: &Value) {
     let fingerprints: Vec<String> = fingerprint::fingerprints(report)
         .values()
         .flatten()
         .map(|p| p.key())
         .collect();
-    hub::push(root, move |session, branch, stamp| Event::GateBlock {
-        ts: hub::now(),
-        session,
-        branch,
-        stamp,
-        scope: scope.map(str::to_string),
-        fingerprints,
+    hub::push_on(root, branch, move |session, branch, stamp| {
+        Event::GateBlock {
+            ts: hub::now(),
+            session,
+            branch,
+            stamp,
+            scope: scope.map(str::to_string),
+            fingerprints,
+        }
     });
 }
 
-fn record_outcome(root: &Path, pillar: &str, action: &str, count: u64, detail: Option<String>) {
+fn record_outcome(
+    root: &Path,
+    detector: &Detector,
+    verdict: TriageVerdict,
+    count: u64,
+    detail: Option<String>,
+) {
     hub::push(root, |session, branch, stamp| Event::Outcome {
         ts: hub::now(),
         session,
         branch,
         stamp,
-        pillar: pillar.to_string(),
-        action: action.to_string(),
+        detector: detector.to_string(),
+        verdict,
         count,
         detail,
     });
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::brainz::ledger;
-    use crate::test_support::GitTestRepo;
-    use serde_json::json;
-
-    #[test]
-    fn unnamed_branch_scan_does_not_diff_against_shared_baseline() {
-        let _metrics = crate::test_support::metrics_guard();
-        let tmp = tempfile::tempdir().unwrap();
-        let root = tmp.path();
-        let first = json!({
-            "dead_code": [{"module": "demo", "symbol": "alpha", "kind": "function"}],
-        });
-        let second = json!({"dead_code": []});
-
-        record_scan(root, &first, Duration::from_millis(1), None, Origin::Tool);
-        record_scan(root, &second, Duration::from_millis(1), None, Origin::Tool);
-        crate::brainz::flush();
-
-        let totals = store::load_totals(root);
-        assert!(totals.resolved_by_detector.is_empty());
-        assert!(totals.reintroduced_by_detector.is_empty());
-        assert!(!ledger::dir(root).join("last-scan.json").exists());
-    }
-
-    #[test]
-    fn detached_scan_does_not_reuse_a_named_branch_baseline() {
-        let _metrics = crate::test_support::metrics_guard();
-        let Some(repo) = GitTestRepo::new("unused.py", "print('base')\n") else {
-            return;
-        };
-        let root = repo.root.as_path();
-        let seen = json!({
-            "dead_code": [{"module": "demo", "symbol": "kept", "kind": "function"}],
-        });
-        let gone = json!({"dead_code": []});
-
-        record_scan(root, &seen, Duration::from_millis(1), None, Origin::Tool);
-        crate::brainz::flush();
-        assert!(ledger::dir(root).join("last-scan.json").exists());
-
-        assert!(repo.git(&["checkout", "--detach"]));
-        record_scan(root, &gone, Duration::from_millis(1), None, Origin::Tool);
-        crate::brainz::flush();
-
-        let totals = store::load_totals(root);
-        assert!(totals.resolved_by_detector.is_empty());
-        assert!(totals.reintroduced_by_detector.is_empty());
-        assert!(store::load_fingerprints(root, "").is_empty());
-        assert!(store::load_resolved_history(root, "").is_empty());
-    }
-}
+#[path = "recording_tests.rs"]
+mod tests;

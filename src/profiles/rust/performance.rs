@@ -1,10 +1,13 @@
 //! Rust performance-smell profile policy.
 
-use crate::spine::ir::PerfLine;
+use crate::profiles::walk;
+use crate::spine::ir::{IterationPass, PerfLine};
+use tree_sitter::Node;
 
 const EXPENSIVE_LOOP_METHODS: &[&str] = &[
     "execute", "fetch", "find", "load", "query", "read", "request", "save", "send",
 ];
+const AGGREGATE_METHODS: &[&str] = &["count", "fold", "sum"];
 const MUTATING_METHODS: &[&str] = &[
     "append",
     "clear",
@@ -45,6 +48,10 @@ pub(crate) fn is_mutating_call(method: &str) -> bool {
 
 pub(crate) fn receiver_root(receiver: &str) -> &str {
     receiver.split('.').next().unwrap_or(receiver)
+}
+
+pub(super) fn loop_line(node: Node, src: &[u8]) -> PerfLine {
+    walk::perf_line(node, src, &["value", "condition"])
 }
 
 pub(crate) fn is_bounded_loop(subject: &str) -> bool {
@@ -99,4 +106,12 @@ fn has_literal_take(subject: &str) -> bool {
 
 fn is_literal_collection(subject: &str) -> bool {
     subject.starts_with('[') && subject.ends_with(']') && subject.split(',').count() <= 12
+}
+
+pub(crate) fn iteration_pass(method: &str) -> IterationPass {
+    if AGGREGATE_METHODS.contains(&method) {
+        IterationPass::Aggregate
+    } else {
+        IterationPass::Full
+    }
 }

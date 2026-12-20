@@ -311,7 +311,7 @@ FindingDocs {
                 },
                 LanguageBlock {
                     language: "typescript",
-                    body: "Use a union type, enum, or const object with a derived type.",
+                    body: "Use a string-literal union type or a named `as const` set shared with its type.",
                 },
             ],
         },
@@ -365,11 +365,11 @@ FindingDocs {
             fixes: &[
                 LanguageBlock {
                     language: "python",
-                    body: "Use a dataclass or another concrete model so callers pass named fields instead of loose keys. Do not fix this by creating a shallow alias such as `UserPayload = dict[str, Any]` or `UserId = str`.",
+                    body: "Use a dataclass or another concrete model so callers pass named fields instead of loose keys. A mapping with a typed value such as `dict[str, int]` is reported only at high strictness. Do not fix this by creating a shallow alias such as `UserPayload = dict[str, Any]` or `UserId = str`.",
                 },
                 LanguageBlock {
                     language: "typescript",
-                    body: "Replace any with an interface, unknown plus narrowing, or a schema-derived type. Do not fix this by creating a shallow alias such as `type UserPayload = Record<string, any>` or `type UserId = string`.",
+                    body: "Replace any with an interface, unknown plus narrowing, or a schema-derived type. Type-guard subjects and predicates are never reported, nor callbacks whose result is `unknown`; bare `unknown` params and returns only at high strictness. This rule reads signatures and class fields only: `as any` and other casts inside a body are `type_escape_cast` findings. Do not fix this by creating a shallow alias such as `type UserPayload = Record<string, any>` or `type UserId = string`.",
                 },
             ],
         },
@@ -443,6 +443,22 @@ FindingDocs {
                 LanguageBlock {
                     language: "typescript",
                     body: "Return a copied value or make mutation an intentional method on an owner.",
+                },
+            ],
+        },
+        FindingDocs {
+            kind: NamePromiseMismatch,
+            why_bad: "Callers trust a read-named function to be safe to call twice, cache, or skip; a hidden write breaks all three.",
+            external_lints: &[],
+            references: &[],
+            fixes: &[
+                LanguageBlock {
+                    language: "python",
+                    body: "Rename it to name the write (`get_or_create_invoice`), or return the data and let the caller write.",
+                },
+                LanguageBlock {
+                    language: "typescript",
+                    body: "Rename it to name the write (`getOrCreateInvoice`), or return the data and let the caller write.",
                 },
             ],
         },
@@ -585,6 +601,22 @@ FindingDocs {
         ],
     },
     FindingDocs {
+        kind: SiblingHelperRedefinition,
+        why_bad: "A fix lands in one copy and the others drift; a reviewer reading one file cannot know the helper already exists.",
+        external_lints: &[],
+        references: &[],
+        fixes: &[
+            LanguageBlock {
+                language: "python",
+                body: "Keep one definition in a shared module and import it where the copies were.",
+            },
+            LanguageBlock {
+                language: "typescript",
+                body: "Export one definition from a shared module and import it where the copies were.",
+            },
+        ],
+    },
+    FindingDocs {
         kind: SplitVariable,
         why_bad: "A variable with multiple meanings is a trap for both readers and debuggers.",
         external_lints: &[],
@@ -613,6 +645,22 @@ FindingDocs {
             LanguageBlock {
                 language: "typescript",
                 body: "Hoist sorting out of the loop or maintain an ordered structure.",
+            },
+        ],
+    },
+    FindingDocs {
+        kind: SwallowedErrorSentinel,
+        why_bad: "A handler that turns any failure into `null`, an empty list or a log line hands callers a plausible value; the broken contract surfaces far from its cause, or never.",
+        external_lints: &[],
+        references: &[],
+        fixes: &[
+            LanguageBlock {
+                language: "python",
+                body: "Catch the specific exception you can handle, re-raise the rest with `raise ... from error`, or return a typed failure the caller must check.",
+            },
+            LanguageBlock {
+                language: "typescript",
+                body: "Rethrow, or return a typed failure (`{ ok: false, error }` or a `Result`) so the caller must handle it; keep a `tryX(): T | null` helper only where missing is the documented contract.",
             },
         ],
     },
@@ -652,6 +700,26 @@ FindingDocs {
         ],
     },
     FindingDocs {
+        kind: TypeEscapeCast,
+        why_bad: "A cast or suppression in a body turns a type error into a runtime surprise: the checker complained, the code was silenced, and no reviewer saw why.",
+        external_lints: &[
+            ExternalLint { tool: "eslint", rule: "@typescript-eslint/no-explicit-any" },
+            ExternalLint { tool: "eslint", rule: "@typescript-eslint/ban-ts-comment" },
+            ExternalLint { tool: "ruff", rule: "PGH003" },
+        ],
+        references: &[],
+        fixes: &[
+            LanguageBlock {
+                language: "python",
+                body: "Give the value a real type (a dataclass, TypedDict or validated model) or narrow it with `isinstance`. A `# type: ignore` that must stay names its error code, as in `# type: ignore[attr-defined]`. Casts in a `TypeGuard` function on its own subject are not reported. Signatures belong to `loose_typing`; this rule owns casts inside bodies.",
+            },
+            LanguageBlock {
+                language: "typescript",
+                body: "Parse the value with a schema or narrow it with a type guard instead of `as any` or `as unknown as T`. A suppression that must stay is `@ts-expect-error` with a reason after it. `as const` and `satisfies` are never reported, nor are casts of the guarded subject inside a type-predicate function, casts with a rationale comment on their line or the line above, and (at `high`) non-null calls already checked by an enclosing condition, a `has` test or a `length` loop. The `type_escape_strictness` knob (`strictness` under `[smells.rules.type_escape_cast]`) adds non-null assertions on call results at `high`. Signatures belong to `loose_typing`; this rule owns casts inside bodies.",
+            },
+        ],
+    },
+    FindingDocs {
         kind: UnnecessaryNestedIf,
         why_bad: "The code says 'if' twice when the condition really belongs on one line.",
         external_lints: &[ExternalLint {
@@ -678,6 +746,16 @@ FindingDocs {
         fixes: &[
             LanguageBlock { language: "python", body: "Validate once at the boundary, catch specific failures, and preserve unexpected errors." },
             LanguageBlock { language: "typescript", body: "Parse once at the boundary, catch specific failures, and preserve unexpected errors." },
+        ],
+    },
+    FindingDocs {
+        kind: DependencyReimplementation,
+        why_bad: "Each private copy of a stock utility is one more thing to test and maintain, and copies drift: one swaps the bounds, another drops the last chunk.",
+        external_lints: &[],
+        references: &[],
+        fixes: &[
+            LanguageBlock { language: "python", body: "Call the standard-library or declared-package function the message names. List in-house utility packages in `providers` so their functions count too." },
+            LanguageBlock { language: "typescript", body: "Import the function the message names from the package `package.json` already lists. List in-house utility packages in `providers` so they count too." },
         ],
     },
     FindingDocs {
@@ -708,11 +786,32 @@ FindingDocs {
         fixes: &[LanguageBlock { language: "python", body: "Remove pass-through functions, or raise `max_depth` when a deliberate boundary is worth keeping." }, LanguageBlock { language: "typescript", body: "Remove pass-through functions, or raise `max_depth` when a deliberate boundary is worth keeping." }],
     },
     FindingDocs {
+        kind: StubShipped,
+        why_bad: "Scaffolding written for later ships as a function that only fails, and the first user on that path hits the error at runtime. Unreferenced stubs are also reported as dead code. Keep deliberate scaffolding folders out with `[smells] exclude`.",
+        external_lints: &[],
+        references: &[],
+        fixes: &[LanguageBlock { language: "python", body: "Implement the function, delete it with its callers, or declare it with `@abstractmethod` on an `ABC`/`Protocol`." }, LanguageBlock { language: "typescript", body: "Implement the function, delete it with its callers, or declare it `abstract` or as an interface member. Tune the thrown messages with `markers`." }],
+    },
+    FindingDocs {
+        kind: FixtureEchoAssertion,
+        why_bad: "An assertion that compares a value with itself passes whatever the code under test does, so the test reports coverage it does not have.",
+        external_lints: &[],
+        references: &[],
+        fixes: &[LanguageBlock { language: "python", body: "Compare the result of the call under test with an independently written expected value." }, LanguageBlock { language: "typescript", body: "Pass the result of the call under test to `expect` and an independently written value to the matcher; for mocks, also assert on the value the subject returned." }],
+    },
+    FindingDocs {
         kind: WeakTestOracle,
         why_bad: "A test that only executes code can pass when behavior is wrong.",
         external_lints: &[],
         references: &[],
         fixes: &[LanguageBlock { language: "python", body: "Assert an observable result or expected exception." }, LanguageBlock { language: "typescript", body: "Assert the result, state, or expected rejection with a matcher." }],
+    },
+    FindingDocs {
+        kind: MockedSubject,
+        why_bad: "A test that replaces the module it claims to test checks the double's canned answer; it stays green when the real code breaks.",
+        external_lints: &[],
+        references: &[],
+        fixes: &[LanguageBlock { language: "python", body: "Patch the collaborators the subject calls, or patch with `wraps=` to keep the real function." }, LanguageBlock { language: "typescript", body: "Mock the collaborators the subject imports, or keep the real module with `importActual` / `importOriginal`." }],
     },
 ];
 

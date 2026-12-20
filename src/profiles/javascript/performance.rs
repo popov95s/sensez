@@ -1,20 +1,12 @@
 //! JS/TS AST facts for performance-oriented smells.
 
+use super::iteration::{iteration_call, loop_pass};
+use crate::profiles::lineage::Lineage;
+use crate::profiles::node_names::NodeNames;
 use crate::profiles::walk;
 use crate::spine::ir::{CallFact, PerfLine, PerformanceFacts};
 use tree_sitter::Node;
 
-const ITER_METHODS: [&str; 9] = [
-    "some",
-    "every",
-    "filter",
-    "map",
-    "reduce",
-    "reduceRight",
-    "find",
-    "findIndex",
-    "forEach",
-];
 const EXPENSIVE_LOOP_METHODS: &[&str] = &[
     "all", "execute", "fetch", "fetchOne", "find", "findOne", "load", "query", "request", "save",
 ];
@@ -47,33 +39,48 @@ const EXTERNAL_TYPE_PARTS: &[&str] = &[
     "session",
     "transport",
 ];
-pub fn scan(facts: &mut PerformanceFacts, node: Node, src: &[u8], loop_depth: usize) {
-    let kind = node.kind();
-    if is_loop(kind) {
-        let loop_line = line(node, src);
-        facts.loops.push(loop_line.clone());
-        if loop_depth > 0 {
-            facts.nested_loops.push(loop_line);
+pub fn scan(facts: &mut PerformanceFacts, lineage: Lineage, src: &[u8], frame: Option<usize>) {
+    let node = lineage.node();
+    let kind = node.kind_name();
+    match kind {
+        "return_statement" | "throw_statement" => facts.exits.push(node.end_byte()),
+        "variable_declarator" => {
+            let names = super::loops::declared_names(node, src);
+            let end = node.end_byte();
+            facts
+                .bindings
+                .extend(names.iter().map(|name| (name.clone(), end)));
+            if frame.is_some() {
+                record_loop_declaration(facts, frame, node, &names, src);
+            }
         }
+        _ => {}
+    }
+    if let Some(pass) = loop_pass(lineage, src) {
+        facts.iteration_calls.push(pass);
     }
     if kind != "call_expression" {
         return;
     }
-    let Some(call) = call_fact(node, src) else {
+    let Some(mut call) = call_fact(lineage, src) else {
         return;
     };
     facts.calls.push(call.clone());
-    if call.member && ITER_METHODS.contains(&call.method.as_str()) {
-        facts.iteration_calls.push(call.clone());
+    if let Some(iteration) = iteration_call(lineage, src, &call) {
+        facts.iteration_calls.push(iteration);
     }
-    if loop_depth == 0 {
+    if frame.is_none() {
         return;
     }
+    call.frame = frame;
     if call.member && call.method == "sort" {
-        facts.sorts_in_loops.push(PerfLine {
-            line: call.line,
-            subject: call.base.clone(),
-        });
+        if facts.in_loop_statement(frame) {
+            facts.sorts_in_loops.push(PerfLine {
+                line: call.line,
+                subject: call.base.clone(),
+                frame,
+            });
+        }
     } else {
         facts.loop_calls.push(call);
     }
@@ -86,44 +93,66 @@ pub fn is_loop(kind: &str) -> bool {
     )
 }
 
-fn call_fact(node: Node, src: &[u8]) -> Option<CallFact> {
-    let func = node.child_by_field_name("function")?;
+fn call_fact(lineage: Lineage, src: &[u8]) -> Option<CallFact> {
+    let node = lineage.node();
+    let func = node.field("function")?;
     let line = node.start_position().row + 1;
-    let mut call = match func.kind() {
+    let mut call = match func.kind_name() {
         "identifier" => Some(CallFact::named(walk::node_text(func, src)?, line)),
         "member_expression" => {
             let base = func
-                .child_by_field_name("object")
+                .field("object")
                 .filter(stable_receiver)
                 .and_then(|n| walk::node_text(n, src))?;
             let method = func
-                .child_by_field_name("property")
+                .field("property")
                 .and_then(|n| walk::node_text(n, src))?;
             Some(CallFact::member(base, method, line))
         }
         _ => None,
     }?;
-    call.region = control_region(node);
+    call.region = control_region(lineage);
+    call.offset = node.start_byte();
+    call.awaited = lineage
+        .parent(node)
+        .is_some_and(|parent| parent.kind_name() == "await_expression");
     Some(call)
 }
 
-fn stable_receiver(node: &Node<'_>) -> bool {
-    matches!(node.kind(), "identifier" | "this")
-        || (node.kind() == "member_expression"
+/// Names a loop body declares, and which of them hold call results.
+fn record_loop_declaration(
+    facts: &mut PerformanceFacts,
+    frame: Option<usize>,
+    declarator: Node,
+    names: &[String],
+    src: &[u8],
+) {
+    facts.note_declared(frame, names);
+    if declarator
+        .field("value")
+        .is_some_and(|value| walk::fed_by_call(facts, frame, value, src, "call_expression"))
+    {
+        facts.note_call_results(frame, names);
+    }
+}
+
+pub(super) fn stable_receiver(node: &Node<'_>) -> bool {
+    matches!(node.kind_name(), "identifier" | "this")
+        || (node.kind_name() == "member_expression"
             && node
-                .child_by_field_name("object")
+                .field("object")
                 .is_some_and(|base| stable_receiver(&base)))
 }
 
-fn control_region(node: Node<'_>) -> usize {
-    let mut current = node;
-    while let Some(parent) = current.parent() {
+pub(super) fn control_region(lineage: Lineage) -> usize {
+    let mut current = lineage.node();
+    while let Some(parent) = lineage.parent(current) {
         if matches!(
-            parent.kind(),
+            parent.kind_name(),
             "if_statement" | "switch_case" | "ternary_expression"
         ) {
             let alternative = parent
-                .child_by_field_name("alternative")
+                .field("alternative")
                 .is_some_and(|branch| branch.id() == current.id());
             return if alternative {
                 current.start_position().row + 1
@@ -131,7 +160,7 @@ fn control_region(node: Node<'_>) -> usize {
                 parent.start_position().row + 1
             };
         }
-        if super::units::is_function(parent.kind()) {
+        if super::units::is_function(parent.kind_name()) {
             break;
         }
         current = parent;
@@ -139,7 +168,7 @@ fn control_region(node: Node<'_>) -> usize {
     0
 }
 
-fn line(node: Node, src: &[u8]) -> PerfLine {
+pub fn loop_line(node: Node, src: &[u8]) -> PerfLine {
     walk::perf_line(node, src, &["right", "value"])
 }
 

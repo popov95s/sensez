@@ -1,9 +1,5 @@
 use super::RustProfile;
-use crate::spine::parser::parse_source;
-
-fn walked(src: &str) -> crate::spine::ir::Walked {
-    parse_source(src.as_bytes(), 0, "m", &RustProfile).unwrap()
-}
+use crate::profiles::test_fixtures::walked;
 
 #[test]
 fn extracts_function_units_and_type_hints() {
@@ -13,6 +9,7 @@ fn decide(active: bool, dry_run: bool, tags: Vec<String>) -> (usize, String, boo
     (tags.len(), String::new(), active && dry_run)
 }
 "#,
+        &RustProfile,
     );
     let f = &w.units.functions[0];
     assert_eq!(f.name, "decide");
@@ -21,17 +18,12 @@ fn decide(active: bool, dry_run: bool, tags: Vec<String>) -> (usize, String, boo
     assert_eq!(
         w.units
             .type_hints
-            .param_types
-            .get(&("decide".into(), "active".into()))
+            .param_type(f, "active")
             .map(String::as_str),
         Some("bool")
     );
     assert_eq!(
-        w.units
-            .type_hints
-            .return_types
-            .get("decide")
-            .map(String::as_str),
+        w.units.type_hints.return_type(f).map(String::as_str),
         Some("(usize, String, bool)")
     );
 }
@@ -50,11 +42,43 @@ fn normalize(input: &mut Vec<String>, row: HashMap<String, String>) {
     let _d = row["d"];
 }
 "#,
+        &RustProfile,
     );
     let f = &w.units.functions[0];
     assert!(f.local_reassigns.contains_key("status"));
     assert!(f.mutated_names.contains("input"), "{:?}", f.mutated_names);
     assert_eq!(f.str_keys["row"].len(), 4);
+}
+
+#[test]
+fn records_branch_arms_and_guard_returns() {
+    let w = walked(
+        r#"
+fn pick(kind: u8, ready: bool) -> Option<u8> {
+    if !ready {
+        return None;
+    }
+    let label;
+    match kind {
+        0 => label = 3,
+        _ => label = 4,
+    }
+    if kind > label {
+        return Some(kind);
+    } else {
+        return Some(label);
+    }
+}
+"#,
+        &RustProfile,
+    );
+    let f = &w.units.functions[0];
+    let paths = &f.local_reassigns["label"];
+    assert_eq!(paths.len(), 3);
+    assert_ne!(paths[1], paths[2]);
+    assert_eq!(paths[1].len(), 1);
+    assert_eq!(f.return_count, 3);
+    assert_eq!(f.guard_returns, 1);
 }
 
 #[test]
@@ -67,14 +91,36 @@ fn scan(items: &[String], code: &str) {
     let _two = items.iter().map(|x| x.len()).sum::<usize>();
 }
 "#,
+        &RustProfile,
     );
     let f = &w.units.functions[0];
-    assert_eq!(f.literal_membership_tests, 1);
+    assert_eq!(f.literal_memberships.len(), 1);
     assert!(
         f.performance.iteration_calls.len() >= 2,
         "{:?}",
         f.performance.iteration_calls
     );
+}
+
+#[test]
+fn literal_membership_needs_a_membership_call() {
+    let w = walked(
+        r#"
+fn keys(code: &str) -> Vec<String> {
+    let _hit = ["a", "b"].iter().any(|k| *k == code);
+    let _keep = ["c", "d"].contains(&code);
+    let _names: Vec<String> = ["x", "y"].map(String::from).to_vec();
+    ["e", "f"].into_iter().map(String::from).collect()
+}
+"#,
+        &RustProfile,
+    );
+    let lines: Vec<(usize, Option<&str>)> = w.units.functions[0]
+        .literal_memberships
+        .iter()
+        .map(|m| (m.line, m.operand.as_deref()))
+        .collect();
+    assert_eq!(lines, vec![(3, None), (4, Some("code"))]);
 }
 
 #[test]
@@ -90,6 +136,7 @@ fn sort_pairs(groups: &mut [Vec<i32>]) {
     }
 }
 "#,
+        &RustProfile,
     );
     let f = &w.units.functions[0];
     assert_eq!(f.performance.nested_loops.len(), 1);
@@ -116,6 +163,7 @@ fn helper_only_for_tests(value: usize) -> (usize, usize, usize) {
     (value, value, value)
 }
 "#,
+        &RustProfile,
     );
     let names: Vec<_> = w.units.functions.iter().map(|f| f.name.as_str()).collect();
     assert_eq!(names, vec!["production"]);

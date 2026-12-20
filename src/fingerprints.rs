@@ -1,12 +1,8 @@
 //! Generic fingerprint primitives for scan-time refreshes.
-//!
-//! Callers provide typed namespaces, labels, and classes. This module owns the
-//! shared shape: stable identity hash, optional content hash, grouped sets, and
-//! persisted aging records.
 
 use std::collections::BTreeMap;
 use std::fmt::Display;
-use std::hash::{Hash, Hasher};
+use std::hash::Hasher;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Fingerprint<N, L, C = N> {
@@ -53,17 +49,19 @@ impl<N, L, C> Fingerprint<N, L, C> {
 
 pub type Groups<N, L, C = N> = BTreeMap<N, Vec<Fingerprint<N, L, C>>>;
 
+/// Stable identity hash of `parts`; each part ends with `0xff`, which never occurs in UTF-8.
 pub fn hash_parts(parts: &[&str]) -> u64 {
-    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    let mut bytes = Vec::new();
     for part in parts {
-        part.hash(&mut hasher);
+        bytes.extend_from_slice(part.as_bytes());
+        bytes.push(0xff);
     }
-    hasher.finish()
+    hash_bytes(&bytes)
 }
 
 /// Hash raw bytes for content identity (cache keys and change detection).
 pub fn hash_bytes(bytes: &[u8]) -> u64 {
-    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    let mut hasher = siphasher::sip::SipHasher13::new_with_keys(0, 0);
     hasher.write(bytes);
     hasher.finish()
 }
@@ -86,27 +84,5 @@ where
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
-    enum Ns {
-        Source,
-    }
-
-    #[test]
-    fn identity_defaults_content_to_hash() {
-        let print = Fingerprint::identity(42, Ns::Source, "src/lib.rs", Ns::Source);
-        assert_eq!(print.content_hash, 42);
-        assert_eq!(print.key(), "2a");
-    }
-
-    #[test]
-    fn hash_parts_is_deterministic_and_order_sensitive() {
-        let first = hash_parts(&["a", "b"]);
-        assert_eq!(first, hash_parts(&["a", "b"]));
-        assert_ne!(first, hash_parts(&["b", "a"]));
-        assert_ne!(first, hash_parts(&["ab"]));
-        assert_ne!(hash_bytes(b"x = 1\n"), hash_bytes(b"x = 2\n"));
-    }
-}
+#[path = "fingerprints_tests.rs"]
+mod tests;

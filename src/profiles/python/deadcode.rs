@@ -1,16 +1,7 @@
-//! Python dead-code conventions: decorator-shape classification, private/test
-//! naming, and entry-file stems.
-//!
-//! Decorators are classified by *shape* — not by a framework name list:
-//! - **Registration**: hands the function to an external object, so it's
-//!   reachable outside the import graph — `@app.get(...)`, `@router.websocket`,
-//!   `@celery.task`, or any decorator whose trailing name the user listed in
-//!   `entrypoints`. ⇒ treat as live.
-//! - **Neutral**: structural/wrapping stdlib decorators — `@property`,
-//!   `@functools.lru_cache`. ⇒ ignore.
-//! - **Unknown**: a bare custom/unrecognized decorator (`@lru_cache`,
-//!   `@my_wrapper`). ⇒ downgrade.
+//! Python dead-code conventions: decorator shape, private naming, entry-file stems.
 
+use crate::globs::matches_any;
+use crate::profiles::walk;
 use crate::profiles::{DeadCodeDefaults, DecoratorClass};
 use crate::spine::ir::{ClassProperty, ClassUnit};
 use std::collections::HashSet;
@@ -43,22 +34,10 @@ const NEUTRAL_NAMES: &[&str] = &[
 
 pub fn defaults() -> DeadCodeDefaults {
     DeadCodeDefaults {
-        entrypoints: &["route", "fixture", "task", "command", "app", "cli"],
+        registration_decorators: &["route", "fixture", "task", "command", "app", "cli"],
         entrypoint_names: &["register", "main", "setup"],
         entrypoint_bases: &["AppConfig"],
-        entry_points: &[
-            "**/alembic/**",
-            "**/docs/**",
-            "**/docs_src/**",
-            "**/examples/**",
-            "**/example/**",
-            "**/migrations/**",
-            "**/tests/**",
-            "**/test/**",
-            "**/conftest.py",
-            "**/test_*.py",
-            "**/*_test.py",
-        ],
+        entry_globs: &["**/alembic/**", "**/migrations/**"],
         test_sources: &[
             "**/docs/**",
             "**/docs_src/**",
@@ -70,6 +49,7 @@ pub fn defaults() -> DeadCodeDefaults {
             "**/test_*.py",
             "**/*_test.py",
         ],
+        ..DeadCodeDefaults::EMPTY
     }
 }
 
@@ -81,14 +61,13 @@ pub fn classify(paths: Option<&Vec<String>>, user_entrypoints: &HashSet<String>)
     };
     let mut unknown = false;
     for path in decorator_paths {
-        let trailing = path.rsplit('.').next().unwrap_or(path);
+        let trailing = walk::last_segment(path);
         let head = path.split('.').next().unwrap_or(path);
         let is_attr = path.contains('.');
 
-        if user_entrypoints.contains(trailing) {
+        if matches_any(user_entrypoints, trailing) {
             return DecoratorClass::Registration;
         }
-        // Attribute-access decorator on a non-neutral object ⇒ registration.
         if is_attr && !NEUTRAL_BASES.contains(&head) {
             return DecoratorClass::Registration;
         }
@@ -135,7 +114,7 @@ pub fn manages_property(property: &ClassProperty) -> bool {
 pub fn requires_property_usage_evidence(class: &ClassUnit) -> bool {
     class.bases.iter().any(|base| {
         matches!(
-            short_name(base),
+            walk::last_segment(base),
             "BaseModel" | "GenericModel" | "BaseModelWithConfig"
         )
     })
@@ -143,7 +122,7 @@ pub fn requires_property_usage_evidence(class: &ClassUnit) -> bool {
 
 fn is_external_field_container(base: &str) -> bool {
     matches!(
-        short_name(base),
+        walk::last_segment(base),
         "BaseConfig"
             | "BaseSettings"
             | "Model"
@@ -157,7 +136,7 @@ fn is_external_field_container(base: &str) -> bool {
 
 fn is_data_class_decorator(path: &str) -> bool {
     matches!(
-        short_name(path),
+        walk::last_segment(path),
         "dataclass" | "define" | "frozen" | "s" | "mutable" | "immutable"
     )
 }
@@ -173,69 +152,6 @@ fn is_schema_field_type(part: &str) -> bool {
     )
 }
 
-fn short_name(name: &str) -> &str {
-    name.rsplit('.').next().unwrap_or(name)
-}
-
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn eps() -> HashSet<String> {
-        ["route", "fixture", "task"]
-            .into_iter()
-            .map(str::to_string)
-            .collect()
-    }
-
-    fn classify_one(p: &str) -> DecoratorClass {
-        classify(Some(&vec![p.to_string()]), &eps())
-    }
-
-    #[test]
-    fn registration_shapes() {
-        assert!(matches!(
-            classify_one("app.get"),
-            DecoratorClass::Registration
-        ));
-        assert!(matches!(
-            classify_one("router.websocket"),
-            DecoratorClass::Registration
-        ));
-        assert!(matches!(
-            classify_one("pytest.fixture"),
-            DecoratorClass::Registration
-        ));
-        assert!(matches!(classify_one("task"), DecoratorClass::Registration));
-    }
-
-    #[test]
-    fn neutral_and_unknown() {
-        assert!(matches!(classify_one("property"), DecoratorClass::Neutral));
-        assert!(matches!(
-            classify_one("functools.lru_cache"),
-            DecoratorClass::Neutral
-        ));
-        assert!(matches!(classify_one("lru_cache"), DecoratorClass::Unknown));
-        assert!(matches!(
-            classify_one("my_wrapper"),
-            DecoratorClass::Unknown
-        ));
-        assert!(matches!(classify(None, &eps()), DecoratorClass::None));
-    }
-
-    #[test]
-    fn pydantic_config_members_are_framework_managed() {
-        let property = ClassProperty {
-            name: "model_config".to_string(),
-            ..ClassProperty::default()
-        };
-        let class = ClassUnit {
-            bases: vec!["pydantic.BaseConfig".to_string()],
-            ..ClassUnit::default()
-        };
-
-        assert!(manages_property(&property));
-        assert!(manages_class_properties(&class, None));
-    }
-}
+#[path = "deadcode_tests.rs"]
+mod tests;

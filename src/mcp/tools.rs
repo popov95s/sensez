@@ -1,9 +1,4 @@
 //! MCP tool catalog: name + description + JSON schema for `tools/list`.
-//!
-//! Sensez records routine metrics automatically and in the background (scans and
-//! searches self-record; fixes are recaptured on rescan) — the model is NEVER
-//! asked to report, so no tokens are spent on bookkeeping. The only feedback
-//! tool is `brainz_triage`, and it is purely user-initiated.
 
 use serde_json::{json, Value};
 
@@ -46,15 +41,16 @@ fn scan() -> Value {
                         uncommitted changes touch — analysis still covers the \
                         whole repo, so diff results are focused but never \
                         wrong. Pass diff=false for an explicit full-repository \
-                        audit. The returned JSON is compact and omits \
-                        aggregate totals; use the CLI when you need full \
-                        report metadata.",
+                        audit, and outside a git repository, where the diff \
+                        default returns an error. The returned JSON is compact: meta.totals \
+                        counts each pillar before `limit`, and meta.truncated \
+                        says whether `limit` cut anything.",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "path": {"type": "string", "description": "Absolute path to the REPOSITORY ROOT (not a subdirectory)"},
-                "threshold": {"type": "integer", "description": "Duplication token threshold"},
-                "limit": {"type": "integer", "description": "Cap each pillar to top-N ranked findings (0 = unlimited)"},
+                "threshold": {"type": "integer", "minimum": 0, "description": "Duplication token threshold (0 = off)"},
+                "limit": {"type": "integer", "minimum": 0, "default": 0, "description": "Cap each pillar to top-N ranked findings (0 = unlimited); the same knob as CLI `--max`, except smells are capped in total rather than per kind"},
                 "diff": {"type": "boolean", "default": true, "description": "Filter findings to uncommitted working-tree changes vs HEAD (needs git). Defaults to true; pass false for a full-repository report. Full-graph analysis either way."}
             },
             "required": ["path"]
@@ -81,7 +77,8 @@ fn configuration_summary() -> Value {
         "inputSchema": {
             "type": "object",
             "properties": {
-                "path": {"type": "string", "description": "Absolute path to the repository root"}
+                "path": {"type": "string", "description": "Absolute path to the repository root"},
+                "diff": {"type": "boolean", "default": false, "description": "Count only findings touching uncommitted changes vs HEAD (needs git). Defaults to false: threshold tuning needs the whole repository."}
             },
             "required": ["path"]
         }
@@ -107,19 +104,18 @@ fn search_docs() -> Value {
             "properties": {
                 "path": {"type": "string", "description": "Project root to index/search"},
                 "query": {"type": "string", "description": "Natural-language intent query"},
-                "top_k": {"type": "integer", "description": "Number of results (default 10)"}
+                "top_k": {"type": "integer", "minimum": 1, "default": crate::eyez::DEFAULT_TOP_K.get(), "description": format!("Number of results (default {})", crate::eyez::DEFAULT_TOP_K)}
             },
             "required": ["path", "query"]
         }
     })
 }
 
-/// If `path` sits inside a larger repository, a warning the agent will relay:
-/// partial scans produce false dead-code positives and miss cross-module issues.
+/// A warning when `path` sits inside a larger repository.
 pub fn scope_warning(path: &std::path::Path) -> Option<String> {
     let scanned_path = path.canonicalize().ok()?;
     if scanned_path.join(".git").exists() {
-        return None; // already the repo root
+        return None;
     }
     let root = scanned_path
         .ancestors()
@@ -142,17 +138,23 @@ fn gate() -> Value {
         "name": "noze_gate",
         "description": "End-of-turn quality gate (intended for a Claude Code \
                         Stop hook, not for direct calls): diff-scoped scan of \
-                        uncommitted changes; returns hook-decision JSON that \
-                        blocks at most twice per turn-chain. Findings reported \
-                        more than [gate].repeat_limit times on the same source \
-                        lines are auto-deferred for the current coding loop; \
-                        the first auto-defer expires after three days, while a \
-                        second auto-defer for the same lines stays deferred.",
+                        uncommitted changes; returns hook-decision JSON. It \
+                        allows whenever stop_hook_active is true, so it blocks \
+                        at most once per stop chain, and it blocks a finding \
+                        only once per session unless the finding is fixed and \
+                        then reintroduced (reported as a regression). Findings \
+                        reintroduced more than [gate].repeat_limit times on the \
+                        same source lines are auto-deferred; the first \
+                        auto-defer expires after three days, a second one stays. \
+                        Gate state lives in .sensez/gate/ and expires after \
+                        seven idle days.",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "path": {"type": "string", "description": "Repository root"},
-                "stop_hook_active": {"description": "Pass ${stop_hook_active} from the hook input"}
+                "session_id": {"type": "string", "description": "Claude Code session id; scopes the gate's memory"},
+                "transcript_path": {"type": "string", "description": "Claude Code transcript; scopes the scan to this session's edits"},
+                "stop_hook_active": {"type": ["boolean", "string"], "description": "true when this Stop follows a gate block; the gate then allows"}
             },
             "required": ["path"]
         }
@@ -200,13 +202,14 @@ fn triage_finding() -> Value {
                 "path": {"type": "string", "description": "Project root"},
                 "pillar": {
                     "type": "string",
-                    "description": "duplication | dead_code | cycles | boundaries | smells"
+                    "enum": crate::report::Pillar::ALL.map(crate::report::Pillar::as_str),
+                    "description": "Pillar the finding belongs to"
                 },
                 "match": {
                     "type": "string",
                     "description": "Case-insensitive substring of the finding label (as shown in scan output / brainz_report.stale_findings)"
                 },
-                "verdict": {"type": "string", "description": "debt | false_positive | clear"},
+                "verdict": {"type": "string", "enum": crate::brainz::VERDICTS, "description": "The user's verdict"},
                 "note": {"type": "string", "description": "Optional one-line user rationale"}
             },
             "required": ["path", "pillar", "match", "verdict"]

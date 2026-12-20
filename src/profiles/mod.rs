@@ -1,21 +1,42 @@
-//! Everything language-specific (grammar, tree→[`Walked`] walk, module naming,
-//! import resolution, dead-code conventions) lives behind narrow profile traits.
-//! The rest of sensez (graph algorithms, duplication, cycles, boundaries,
-//! reporting) consumes only the language-neutral output types in [`crate::spine::parser`].
-//!
-//! Each language module is `#[cfg(feature)]`-gated so an unbuilt language
-//! compiles to nothing.
+//! Language profile traits and the shared detectors built on them.
 
+pub(crate) mod branch_path;
+pub(crate) mod comment_class;
 pub(crate) mod comments;
 pub(crate) mod conditionals;
+mod decorator_class;
+pub mod dependencies;
+#[cfg(any(feature = "lang-javascript", feature = "lang-python"))]
+pub(crate) mod echo_assertion;
+#[cfg(any(feature = "lang-javascript", feature = "lang-python"))]
+pub(crate) mod fallback_guard;
+pub(crate) mod for_loop;
+pub(crate) mod guard_clause;
 pub(crate) mod guard_fingerprint;
+#[cfg(any(feature = "lang-javascript", feature = "lang-python"))]
+pub(crate) mod handler_end;
+pub(crate) mod lazy_init;
 pub(crate) mod lexeme;
+pub(crate) mod lineage;
+#[cfg(any(feature = "lang-javascript", feature = "lang-python"))]
+pub(crate) mod magic_number;
+pub(crate) mod node_names;
+pub(crate) mod node_query;
 #[cfg(any(feature = "lang-javascript", feature = "lang-rust"))]
 pub(crate) mod pathroot;
 pub mod registry;
+pub(crate) mod runner_config;
+#[cfg(test)]
+pub(crate) mod test_fixtures;
 pub(crate) mod test_oracle;
+#[cfg(any(feature = "lang-javascript", feature = "lang-python"))]
+pub(crate) mod todo_comment;
+#[cfg(any(feature = "lang-javascript", feature = "lang-python"))]
+pub(crate) mod try_handling;
 pub mod typevocab;
+pub mod utility_lookalikes;
 pub(crate) mod walk;
+pub mod wording;
 
 #[cfg(feature = "lang-javascript")]
 pub mod javascript;
@@ -26,196 +47,32 @@ pub mod rust;
 #[cfg(feature = "lang-typescript")]
 pub mod typescript;
 
-/// Per-graph-build state used by language-specific import resolvers.
-///
-/// Keeping this state in the graph-build lifetime avoids stale configuration
-/// in long-lived MCP processes while allowing profiles to cache immutable
-/// resolver inputs for every import under the same module root.
-#[cfg(feature = "lang-typescript")]
-pub(crate) use typescript::ResolutionCache;
+mod compile_globs;
+mod dead_code_defaults;
+mod dead_code_profile;
+mod entry_candidate;
+mod external_bases;
+mod import_resolver;
+mod language_info;
+mod language_profile;
+mod module_profile;
+mod parse_profile;
+mod performance_profile;
+mod type_vocabulary_profile;
 
-#[cfg(not(feature = "lang-typescript"))]
-#[derive(Default)]
-pub(crate) struct ResolutionCache;
+pub(crate) use compile_globs::compile_profile_globs;
+pub use dead_code_defaults::DeadCodeDefaults;
+pub use dead_code_profile::DeadCodeProfile;
+pub use decorator_class::DecoratorClass;
+pub use dependencies::DependencyProfile;
+pub use entry_candidate::EntryCandidate;
+pub use external_bases::ExternalBases;
+pub use import_resolver::ImportResolver;
+pub use language_info::LanguageInfo;
+pub use language_profile::LanguageProfile;
+pub use module_profile::ModuleProfile;
+pub use parse_profile::ParseProfile;
+pub use performance_profile::PerformanceProfile;
+pub use type_vocabulary_profile::TypeVocabularyProfile;
 
-use crate::spine::ir::{ClassProperty, ClassUnit, ImportContext, Language, PerfLine, Walked};
-use std::collections::HashSet;
-use std::path::{Path, PathBuf};
-
-/// Compile built-in profile globs once at their call site rather than
-/// duplicating filename conventions in consumers.
-pub(crate) fn compile_profile_globs(patterns: &[&str]) -> globset::GlobSet {
-    let compiled: Vec<String> = patterns
-        .iter()
-        .map(|pattern| (*pattern).to_string())
-        .collect();
-    crate::globs::build_globset(&compiled).expect("built-in profile globs must be valid")
-}
-
-/// Pure-data facts about a language. Cheap to reference; drives crawler
-/// discovery and config defaults.
-#[derive(Debug, Clone, Copy)]
-pub struct LanguageInfo {
-    pub language: Language,
-    /// File extensions claimed by this profile, without the dot.
-    pub extensions: &'static [&'static str],
-}
-
-/// Dead-code conventions supplied by a language profile.
-///
-/// User config remains global and explicit; these defaults are applied only to
-/// files whose language owns the profile, so Python framework/test conventions
-/// never leak into JS/TS/Rust findings in mixed repositories.
-#[derive(Debug, Clone, Copy)]
-pub struct DeadCodeDefaults {
-    pub entrypoints: &'static [&'static str],
-    pub entrypoint_names: &'static [&'static str],
-    pub entrypoint_bases: &'static [&'static str],
-    pub entry_points: &'static [&'static str],
-    pub test_sources: &'static [&'static str],
-}
-
-impl DeadCodeDefaults {
-    /// An all-empty `DeadCodeDefaults` — for profiles that don't override any
-    /// convention (JS/TS today, anything new in the future). Spread it with
-    /// `..DeadCodeDefaults::EMPTY` and only fill the fields that differ.
-    #[cfg_attr(not(feature = "lang-rust"), allow(dead_code))]
-    pub const EMPTY: DeadCodeDefaults = DeadCodeDefaults {
-        entrypoints: &[],
-        entrypoint_names: &[],
-        entrypoint_bases: &[],
-        entry_points: &[],
-        test_sources: &[],
-    };
-}
-
-/// Result of classifying a symbol's decorator set for dead-code liveness.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum DecoratorClass {
-    /// No decorators (or the language has none).
-    None,
-    /// Structural/stdlib decorators only — no effect on liveness.
-    Neutral,
-    /// Framework-registration decorator present — treat the symbol as live.
-    Registration,
-    /// A bare unrecognized decorator — uncertain, downgrade confidence.
-    Unknown,
-}
-
-impl DecoratorClass {
-    pub(crate) fn is_registration(self) -> bool {
-        matches!(self, Self::Registration)
-    }
-
-    pub(crate) fn is_unknown(self) -> bool {
-        matches!(self, Self::Unknown)
-    }
-}
-
-pub trait ParseProfile: Send + Sync {
-    fn info(&self) -> &'static LanguageInfo;
-    fn ts_language(&self) -> tree_sitter::Language;
-    fn walk(&self, root: tree_sitter::Node, src: &[u8], file_id: u32, module_name: &str) -> Walked;
-    fn is_generated_or_data_source(&self, _path: &Path) -> bool {
-        false
-    }
-}
-
-pub trait ModuleProfile: Send + Sync {
-    /// Workspace/package root containing `file` (module names are relative to it).
-    fn root_for(&self, file: &Path) -> PathBuf;
-    /// Logical module name for `file` under `root` (dotted for Python, path-based for JS/TS/Rust).
-    fn module_name(&self, file: &Path, root: &Path) -> String;
-    /// True when `file` is the package's `__init__`/`index` entry.
-    fn is_package_index(&self, file: &Path) -> bool;
-    /// The containing package of `module_name` (`a.b.c` -> `a.b`; index files stay one level deeper).
-    fn containing_package(&self, module_name: &str, is_index: bool) -> String;
-    fn resolve_target(
-        &self,
-        import: &ImportContext,
-        importer_package: &str,
-        importer_file: &Path,
-        root: &Path,
-        resolution_cache: &mut ResolutionCache,
-    ) -> String;
-    /// Give a colliding module identity a profile-specific, workspace-relative
-    /// name. Profiles that have no alternate namespace retain `base`.
-    fn disambiguated_module_name(&self, file: &Path, workspace_root: &Path, base: &str) -> String {
-        let _ = (file, workspace_root);
-        base.to_string()
-    }
-    fn submodule_candidate(&self, target: &str, symbol: &str) -> Option<String>;
-    fn is_containment(&self, _importer: &str, _target: &str) -> bool {
-        false
-    }
-}
-
-pub trait DeadCodeProfile: Send + Sync {
-    fn classify_decorator(
-        &self,
-        paths: Option<&Vec<String>>,
-        user_entrypoints: &HashSet<String>,
-    ) -> DecoratorClass;
-    /// True when `symbol` is *uninteresting* dead code by language convention
-    /// (underscore-prefix in Python/Rust, `test_` prefix in Python, etc.) and
-    /// should be skipped from dead-code findings. **The exact meaning is
-    /// per-language**:
-    ///
-    /// - Python: `_<name>` or `test_<name>` (private/test).
-    /// - Rust: `<name>` starting with `_` (intentionally unused binding).
-    /// - JS/TS: never — no enforced convention.
-    ///
-    /// Reaching this method from a smell detector means a symbol the
-    /// reachability pass already failed to credit through the import graph;
-    /// the language convention decides whether to *suppress* that finding
-    /// entirely (true) or surface it at the default confidence (false).
-    fn is_conventionally_private(&self, symbol: &str) -> bool;
-    fn is_entry_file_stem(&self, stem: &str) -> bool;
-    fn manages_class_properties(
-        &self,
-        _class: &ClassUnit,
-        _decorators: Option<&Vec<String>>,
-    ) -> bool {
-        false
-    }
-    fn manages_property(&self, _property: &ClassProperty) -> bool {
-        false
-    }
-    fn requires_property_usage_evidence(&self, _class: &ClassUnit) -> bool {
-        false
-    }
-    fn dead_code_defaults(&self) -> DeadCodeDefaults;
-    fn entry_modules(&self, project_root: &Path) -> Vec<String>;
-}
-
-pub trait PerformanceProfile: Send + Sync {
-    fn receiver_root<'a>(&self, receiver: &'a str) -> &'a str;
-    fn is_mutating_call(&self, method: &str) -> bool;
-    fn is_bounded_loop(&self, subject: &str) -> bool;
-    fn is_external_loop_call(
-        &self,
-        method: &str,
-        receiver: &str,
-        receiver_type: Option<&str>,
-        loops: &[PerfLine],
-    ) -> bool;
-}
-
-/// Language-owned interpretation of type annotations used by smell detectors.
-pub trait TypeVocabularyProfile: Send + Sync {
-    fn loose_kind(&self, annotation: &str) -> Option<typevocab::LooseTypeKind>;
-    fn is_bool(&self, annotation: &str) -> bool;
-    fn is_dictish(&self, annotation: &str) -> bool;
-    fn has_domain_model(&self, annotation: &str) -> bool;
-    fn is_primitive_scalar_alias(&self, annotation: &str) -> bool;
-}
-
-pub trait LanguageProfile:
-    ParseProfile + ModuleProfile + DeadCodeProfile + PerformanceProfile + TypeVocabularyProfile
-{
-}
-
-impl<T> LanguageProfile for T where
-    T: ParseProfile + ModuleProfile + DeadCodeProfile + PerformanceProfile + TypeVocabularyProfile
-{
-}
+use crate::spine::ir::Language;

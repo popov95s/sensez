@@ -1,4 +1,4 @@
-use crate::profiles::registry;
+use crate::profiles::{registry, ExternalBases};
 use crate::spine::ir::TypeHints;
 use crate::spine::parser::ParsedFile;
 use std::collections::{HashMap, HashSet};
@@ -19,6 +19,7 @@ pub(super) struct ProjectUsage {
     classes_with_member_evidence: HashSet<String>,
     override_methods: HashSet<(String, String)>,
     exposed_classes: HashSet<String>,
+    class_index: ClassIndex,
 }
 
 impl ProjectUsage {
@@ -37,7 +38,10 @@ impl ProjectUsage {
             .iter()
             .map(|file| FileUsage::from_file(file, &class_index))
             .for_each(|file_usage| usage.merge(file_usage));
-        usage
+        Self {
+            class_index,
+            ..usage
+        }
     }
 
     pub(super) fn class_has_member_evidence(&self, class_name: &str) -> bool {
@@ -59,6 +63,13 @@ impl ProjectUsage {
 
     pub(super) fn class_is_exposed_api(&self, class: &str) -> bool {
         self.exposed_classes.contains(class)
+    }
+
+    pub(super) fn class_has_external_contract(&self, class: &str, bases: ExternalBases) -> bool {
+        match bases {
+            ExternalBases::Ignored => false,
+            ExternalBases::ImplyContract => self.class_index.has_external_base(class),
+        }
     }
 
     pub(super) fn typed_member_is_used(&self, class: &str, member: &str) -> bool {
@@ -149,7 +160,7 @@ pub(super) fn typed_receivers(
             out.insert(name.to_string(), class.to_string());
         }
     }
-    for ((_, name), ty) in &hints.param_types {
+    for (name, ty) in hints.param_types.values().flatten() {
         if let Some(class) = type_class(ty, class_index) {
             out.insert(name.to_string(), class.to_string());
         }
@@ -188,16 +199,21 @@ fn returned_member_evidence(
     file: &ParsedFile,
     class_index: &ClassIndex,
 ) -> (HashSet<(String, String)>, HashSet<String>) {
+    let mut returns_by_name: HashMap<&str, Vec<&str>> = HashMap::new();
+    for (func, ty) in &type_hints(file).return_types {
+        returns_by_name.entry(&func.name).or_default().push(ty);
+    }
     file.walked
         .usage
         .call_result_attribute_accesses
         .iter()
-        .filter_map(|(function, attrs)| {
-            type_hints(file)
-                .return_types
-                .get(function)
-                .and_then(|ty| type_class(ty, class_index))
-                .map(|class| (class, attrs))
+        .flat_map(|(function, attrs)| {
+            returns_by_name
+                .get(function.as_str())
+                .into_iter()
+                .flatten()
+                .filter_map(|ty| type_class(ty, class_index))
+                .map(move |class| (class, attrs))
         })
         .fold(
             (HashSet::new(), HashSet::new()),

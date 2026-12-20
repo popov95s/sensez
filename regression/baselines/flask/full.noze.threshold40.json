@@ -5,16 +5,16 @@
       "action": "warning",
       "edges": [
         {
-          "file": "<flask>/examples/javascript/js_example/views.py",
-          "from_module": "js_example.views",
-          "line": 5,
-          "to_module": "js_example"
-        },
-        {
           "file": "<flask>/examples/javascript/js_example/__init__.py",
           "from_module": "js_example",
           "line": 5,
           "to_module": "js_example.views"
+        },
+        {
+          "file": "<flask>/examples/javascript/js_example/views.py",
+          "from_module": "js_example.views",
+          "line": 5,
+          "to_module": "js_example"
         }
       ],
       "modules": [
@@ -26,106 +26,16 @@
       "action": "info",
       "edges": [
         {
-          "file": "<flask>/src/flask/cli.py",
-          "from_module": "flask.cli",
-          "line": 34,
-          "to_module": "flask.app"
-        },
-        {
-          "file": "<flask>/src/flask/testing.py",
-          "from_module": "flask.testing",
-          "line": 24,
-          "to_module": "flask.app"
-        },
-        {
-          "file": "<flask>/src/flask/sansio/scaffold.py",
-          "from_module": "flask.sansio.scaffold",
-          "line": 19,
-          "to_module": "flask.templating"
-        },
-        {
-          "file": "<flask>/src/flask/sansio/blueprints.py",
-          "from_module": "flask.sansio.blueprints",
-          "line": 15,
-          "to_module": "flask.sansio.app"
-        },
-        {
-          "file": "<flask>/src/flask/logging.py",
-          "from_module": "flask.logging",
-          "line": 12,
-          "to_module": "flask.sansio.app"
-        },
-        {
-          "file": "<flask>/src/flask/json/provider.py",
-          "from_module": "flask.json.provider",
-          "line": 16,
-          "to_module": "flask.sansio.app"
-        },
-        {
-          "file": "<flask>/src/flask/ctx.py",
-          "from_module": "flask.ctx",
-          "line": 23,
-          "to_module": "flask.wrappers"
-        },
-        {
-          "file": "<flask>/src/flask/config.py",
-          "from_module": "flask.config",
-          "line": 14,
-          "to_module": "flask.sansio.app"
-        },
-        {
-          "file": "<flask>/src/flask/sansio/app.py",
-          "from_module": "flask.sansio.app",
-          "line": 41,
-          "to_module": "flask.sansio.blueprints"
-        },
-        {
-          "file": "<flask>/src/flask/templating.py",
-          "from_module": "flask.templating",
-          "line": 18,
-          "to_module": "flask.sansio.scaffold"
-        },
-        {
           "file": "<flask>/src/flask/app.py",
           "from_module": "flask.app",
           "line": 61,
           "to_module": "flask.testing"
         },
         {
-          "file": "<flask>/src/flask/json/__init__.py",
-          "from_module": "flask.json",
-          "line": 10,
-          "to_module": "flask.wrappers"
-        },
-        {
-          "file": "<flask>/src/flask/json/tag.py",
-          "from_module": "flask.json.tag",
-          "line": 57,
-          "to_module": "flask.json"
-        },
-        {
-          "file": "<flask>/src/flask/sessions.py",
-          "from_module": "flask.sessions",
-          "line": 21,
-          "to_module": "flask.wrappers"
-        },
-        {
-          "file": "<flask>/src/flask/globals.py",
-          "from_module": "flask.globals",
-          "line": 13,
-          "to_module": "flask.wrappers"
-        },
-        {
-          "file": "<flask>/src/flask/helpers.py",
-          "from_module": "flask.helpers",
-          "line": 25,
-          "to_module": "flask.wrappers"
-        },
-        {
-          "file": "<flask>/src/flask/wrappers.py",
-          "from_module": "flask.wrappers",
-          "line": 12,
-          "to_module": "flask.helpers"
+          "file": "<flask>/src/flask/testing.py",
+          "from_module": "flask.testing",
+          "line": 24,
+          "to_module": "flask.app"
         }
       ],
       "hint": "type-only cycle: may indicate type coupling and dependent abstractions",
@@ -186,43 +96,65 @@
       "line": 54,
       "module": "flask.typing",
       "symbol": "BeforeFirstRequestCallable"
+    },
+    {
+      "action": "advisory",
+      "confidence": "Medium",
+      "file": "<flask>/src/flask/views.py",
+      "kind": "module",
+      "line": 9,
+      "module": "flask.views",
+      "reason": "test_only",
+      "symbol": "F, MethodView"
     }
   ],
   "duplication": [
     {
       "action": "advisory",
+      "detector": {
+        "kind": "structural"
+      },
+      "hint": "structural clone: 101 tokens, 2 copies \u2014 extract a shared helper",
       "occurrences": [
         {
-          "end_row": 25,
+          "end_row": 445,
+          "file": "<flask>/src/flask/app.py",
+          "start_row": 382
+        },
+        {
+          "end_row": 128,
+          "file": "<flask>/src/flask/blueprints.py",
+          "start_row": 72
+        }
+      ],
+      "token_length": 101
+    },
+    {
+      "action": "advisory",
+      "detector": {
+        "kind": "structural"
+      },
+      "hint": "structural clone: 47 tokens, 2 copies \u2014 extract a shared helper",
+      "occurrences": [
+        {
+          "end_row": 24,
           "file": "<flask>/src/flask/sansio/blueprints.py",
           "start_row": 18
         },
         {
-          "end_row": 35,
+          "end_row": 34,
           "file": "<flask>/src/flask/sansio/scaffold.py",
           "start_row": 28
         }
       ],
-      "token_length": 48
+      "token_length": 47
     },
     {
       "action": "advisory",
-      "occurrences": [
-        {
-          "end_row": 30,
-          "file": "<flask>/src/flask/blueprints.py",
-          "start_row": 19
-        },
-        {
-          "end_row": 185,
-          "file": "<flask>/src/flask/sansio/blueprints.py",
-          "start_row": 174
-        }
-      ],
-      "token_length": 57
-    },
-    {
-      "action": "advisory",
+      "detector": {
+        "kind": "structural"
+      },
+      "hint": "structural clone: 52 tokens, 2 copies \u2014 extract a shared helper",
       "occurrences": [
         {
           "end_row": 321,
@@ -239,22 +171,30 @@
     },
     {
       "action": "advisory",
+      "detector": {
+        "kind": "structural"
+      },
+      "hint": "structural clone: 57 tokens, 2 copies \u2014 extract a shared helper",
       "occurrences": [
         {
-          "end_row": 415,
-          "file": "<flask>/src/flask/app.py",
-          "start_row": 382
+          "end_row": 30,
+          "file": "<flask>/src/flask/blueprints.py",
+          "start_row": 19
         },
         {
-          "end_row": 105,
-          "file": "<flask>/src/flask/blueprints.py",
-          "start_row": 72
+          "end_row": 185,
+          "file": "<flask>/src/flask/sansio/blueprints.py",
+          "start_row": 174
         }
       ],
-      "token_length": 63
+      "token_length": 57
     },
     {
       "action": "advisory",
+      "detector": {
+        "kind": "structural"
+      },
+      "hint": "structural clone: 76 tokens, 2 copies \u2014 extract a shared helper",
       "occurrences": [
         {
           "end_row": 77,
@@ -275,78 +215,52 @@
     "boundaries_configured": false,
     "boundaries_total": 0,
     "cycles_total": 2,
-    "dead_code_total": 4,
+    "dead_code_total": 5,
+    "duplication_skipped": {
+      "config_exclude": 0,
+      "generated": 0,
+      "tests": 58
+    },
     "duplication_total": 5,
-    "external_edges": 329,
-    "internal_edges": 304,
+    "external_edges": 328,
+    "internal_edges": 305,
     "mode": "full",
     "smell_totals": {
       "boolean_blindness": 4,
       "divergent_change": 8,
       "feature_envy": 1,
-      "god_module": 3,
       "heavy_nested_function": 1,
       "high_cognitive_complexity": 8,
-      "literal_membership": 5,
-      "loose_typing": 98,
+      "literal_membership": 4,
+      "loose_typing": 122,
       "magic_string_default": 4,
-      "mutated_parameter": 3,
+      "mutated_parameter": 17,
       "n_plus_one_call": 1,
-      "narrating_code": 4,
-      "nested_loop": 13,
+      "name_promise_mismatch": 1,
+      "nested_loop": 6,
       "shotgun_surgery_hazard": 1,
-      "tuple_packing": 3
+      "sibling_helper_redefinition": 2,
+      "tuple_packing": 3,
+      "type_escape_cast": 7
     },
-    "smells_total": 157,
+    "smells_skipped": {
+      "config_exclude": 0,
+      "generated": 0,
+      "tests": 58
+    },
+    "smells_total": 190,
     "source_lines": 18315
   },
   "smells": [
     {
       "action": "advisory",
-      "file": "<flask>/examples/celery/src/task_app/views.py",
-      "kind": "loose_typing",
-      "line": 11,
-      "message": "returns dict[str, object] \u2014 replace loose types with a dataclass or model; do not silence this with a shallow type alias",
-      "metric": 1,
-      "symbol": "result",
-      "threshold": 0
-    },
-    {
-      "action": "advisory",
-      "file": "<flask>/examples/celery/src/task_app/views.py",
-      "kind": "loose_typing",
-      "line": 22,
-      "message": "returns dict[str, object] \u2014 replace loose types with a dataclass or model; do not silence this with a shallow type alias",
-      "metric": 1,
-      "symbol": "add",
-      "threshold": 0
-    },
-    {
-      "action": "advisory",
-      "file": "<flask>/examples/celery/src/task_app/views.py",
-      "kind": "loose_typing",
-      "line": 30,
-      "message": "returns dict[str, object] \u2014 replace loose types with a dataclass or model; do not silence this with a shallow type alias",
-      "metric": 1,
-      "symbol": "block",
-      "threshold": 0
-    },
-    {
-      "action": "advisory",
-      "file": "<flask>/examples/celery/src/task_app/views.py",
-      "kind": "loose_typing",
-      "line": 36,
-      "message": "returns dict[str, object] \u2014 replace loose types with a dataclass or model; do not silence this with a shallow type alias",
-      "metric": 1,
-      "symbol": "process",
-      "threshold": 0
-    },
-    {
-      "action": "advisory",
       "file": "<flask>/src/flask/app.py",
       "kind": "literal_membership",
-      "line": 414,
-      "message": "1 membership test(s) against literal string lists \u2014 stringly-typed categories; consider an Enum",
+      "line": 437,
+      "lines": [
+        437
+      ],
+      "message": "1 membership test(s) against literal string lists at L437 \u2014 stringly-typed categories; consider an Enum",
       "metric": 1,
       "symbol": "open_resource",
       "threshold": 0
@@ -354,19 +268,61 @@
     {
       "action": "advisory",
       "file": "<flask>/src/flask/app.py",
-      "kind": "literal_membership",
-      "line": 562,
-      "message": "1 membership test(s) against literal string lists \u2014 stringly-typed categories; consider an Enum",
+      "kind": "sibling_helper_redefinition",
+      "line": 73,
+      "message": "`_make_timedelta` (1 params) is defined again with a near-identical body in sansio/app.py:L52 \u2014 keep one and import it",
+      "metric": 2,
+      "symbol": "_make_timedelta",
+      "threshold": 2
+    },
+    {
+      "action": "advisory",
+      "file": "<flask>/src/flask/app.py",
+      "kind": "type_escape_cast",
+      "line": 362,
+      "lines": [
+        362
+      ],
+      "message": "1 type escape in 54 lines: `# type: ignore` at L362 \u2014 give the value a type or narrow it; a suppression that stays names its reason",
       "metric": 1,
-      "symbol": "raise_routing_exception",
+      "symbol": "__init__",
+      "threshold": 0
+    },
+    {
+      "action": "advisory",
+      "file": "<flask>/src/flask/app.py",
+      "kind": "type_escape_cast",
+      "line": 809,
+      "lines": [
+        809
+      ],
+      "message": "1 type escape in 57 lines: `# type: ignore` at L809 \u2014 give the value a type or narrow it; a suppression that stays names its reason",
+      "metric": 1,
+      "symbol": "test_client",
+      "threshold": 0
+    },
+    {
+      "action": "advisory",
+      "file": "<flask>/src/flask/app.py",
+      "kind": "type_escape_cast",
+      "line": 828,
+      "lines": [
+        828
+      ],
+      "message": "1 type escape in 16 lines: `# type: ignore` at L828 \u2014 give the value a type or narrow it; a suppression that stays names its reason",
+      "metric": 1,
+      "symbol": "test_cli_runner",
       "threshold": 0
     },
     {
       "action": "advisory",
       "file": "<flask>/src/flask/blueprints.py",
       "kind": "literal_membership",
-      "line": 104,
-      "message": "1 membership test(s) against literal string lists \u2014 stringly-typed categories; consider an Enum",
+      "line": 120,
+      "lines": [
+        120
+      ],
+      "message": "1 membership test(s) against literal string lists at L120 \u2014 stringly-typed categories; consider an Enum",
       "metric": 1,
       "symbol": "open_resource",
       "threshold": 0
@@ -383,20 +339,33 @@
     },
     {
       "action": "advisory",
-      "file": "<flask>/src/flask/cli.py",
-      "kind": "narrating_code",
-      "line": 636,
-      "message": "7 comment line(s), 35% of function (threshold 30%) \u2014 prefer clearer names or extracted helpers unless the comment explains why",
-      "metric": 35,
-      "symbol": "list_commands",
-      "threshold": 30
+      "file": "<flask>/src/flask/ctx.py",
+      "kind": "sibling_helper_redefinition",
+      "line": 528,
+      "message": "`__getattr__` (1 params) is defined again with a near-identical body in globals.py:L65 \u2014 keep one and import it",
+      "metric": 2,
+      "symbol": "__getattr__",
+      "threshold": 2
+    },
+    {
+      "action": "advisory",
+      "file": "<flask>/src/flask/helpers.py",
+      "kind": "heavy_nested_function",
+      "line": 126,
+      "message": "nested function inside `stream_with_context` spans 16 lines and reads `stream_with_context`'s locals \u2014 extract with explicit parameters so it can be tested on its own",
+      "metric": 16,
+      "symbol": "generator",
+      "threshold": 15
     },
     {
       "action": "advisory",
       "file": "<flask>/src/flask/helpers.py",
       "kind": "literal_membership",
-      "line": 28,
-      "message": "1 membership test(s) against literal string lists \u2014 stringly-typed categories; consider an Enum",
+      "line": 33,
+      "lines": [
+        33
+      ],
+      "message": "1 membership test(s) against literal string lists at L33 \u2014 stringly-typed categories; consider an Enum",
       "metric": 1,
       "symbol": "get_debug_flag",
       "threshold": 0
@@ -405,41 +374,67 @@
       "action": "advisory",
       "file": "<flask>/src/flask/helpers.py",
       "kind": "literal_membership",
-      "line": 36,
-      "message": "1 membership test(s) against literal string lists \u2014 stringly-typed categories; consider an Enum",
+      "line": 48,
+      "lines": [
+        48
+      ],
+      "message": "1 membership test(s) against literal string lists at L48 \u2014 stringly-typed categories; consider an Enum",
       "metric": 1,
       "symbol": "get_load_dotenv",
       "threshold": 0
     },
     {
       "action": "advisory",
+      "file": "<flask>/src/flask/helpers.py",
+      "kind": "name_promise_mismatch",
+      "line": 360,
+      "lines": [
+        393,
+        394
+      ],
+      "message": "`get_flashed_messages` writes: `session.pop` at L393, `app_ctx._flashes` at L394 \u2014 rename it to say so or move the write to the caller",
+      "metric": 2,
+      "symbol": "get_flashed_messages",
+      "threshold": 0
+    },
+    {
+      "action": "advisory",
+      "file": "<flask>/src/flask/logging.py",
+      "kind": "type_escape_cast",
+      "line": 45,
+      "lines": [
+        45
+      ],
+      "message": "1 type escape in 17 lines: `# type: ignore` at L45 \u2014 give the value a type or narrow it; a suppression that stays names its reason",
+      "metric": 1,
+      "symbol": "has_level_handler",
+      "threshold": 0
+    },
+    {
+      "action": "advisory",
       "file": "<flask>/src/flask/sansio/app.py",
-      "kind": "narrating_code",
-      "line": 279,
-      "message": "62 comment line(s), 48% of function (threshold 30%) \u2014 prefer clearer names or extracted helpers unless the comment explains why",
-      "metric": 48,
-      "symbol": "__init__",
-      "threshold": 30
+      "kind": "type_escape_cast",
+      "line": 614,
+      "lines": [
+        614
+      ],
+      "message": "1 type escape in 57 lines: `# type: ignore` at L614 \u2014 give the value a type or narrow it; a suppression that stays names its reason",
+      "metric": 1,
+      "symbol": "add_url_rule",
+      "threshold": 0
     },
     {
       "action": "advisory",
       "file": "<flask>/src/flask/sansio/blueprints.py",
-      "kind": "narrating_code",
-      "line": 41,
-      "message": "14 comment line(s), 32% of function (threshold 30%) \u2014 prefer clearer names or extracted helpers unless the comment explains why",
-      "metric": 32,
-      "symbol": "__init__",
-      "threshold": 30
-    },
-    {
-      "action": "advisory",
-      "file": "<flask>/src/flask/sansio/scaffold.py",
-      "kind": "narrating_code",
-      "line": 75,
-      "message": "90 comment line(s), 64% of function (threshold 30%) \u2014 prefer clearer names or extracted helpers unless the comment explains why",
-      "metric": 64,
-      "symbol": "__init__",
-      "threshold": 30
+      "kind": "type_escape_cast",
+      "line": 105,
+      "lines": [
+        105
+      ],
+      "message": "1 type escape in 30 lines: `# type: ignore` at L105 \u2014 give the value a type or narrow it; a suppression that stays names its reason",
+      "metric": 1,
+      "symbol": "add_url_rule",
+      "threshold": 0
     },
     {
       "action": "advisory",
@@ -472,11 +467,26 @@
       "threshold": 2
     },
     {
+      "action": "advisory",
+      "file": "<flask>/src/flask/views.py",
+      "kind": "type_escape_cast",
+      "line": 129,
+      "lines": [
+        129,
+        133,
+        134
+      ],
+      "message": "3 type escapes in 50 lines: `# type: ignore` at L129, L133, L134 \u2014 give the value a type or narrow it; a suppression that stays names its reason",
+      "metric": 3,
+      "symbol": "as_view",
+      "threshold": 0
+    },
+    {
       "action": "warning",
       "file": "<flask>/src/flask/app.py",
       "kind": "boolean_blindness",
       "line": 310,
-      "message": "3 boolean parameters \u2014 call sites are unreadable; consider an Enum or splitting the function",
+      "message": "3 boolean parameters \u2014 call sites are unreadable; consider an Enum, or split the function",
       "metric": 3,
       "symbol": "__init__",
       "threshold": 2
@@ -500,15 +510,6 @@
       "metric": 4,
       "symbol": "raise_routing_exception",
       "threshold": 1
-    },
-    {
-      "action": "warning",
-      "file": "<flask>/src/flask/app.py",
-      "kind": "god_module",
-      "message": "fan-in 6 + fan-out 33 = 39 (threshold 25)",
-      "metric": 39,
-      "symbol": "flask.app",
-      "threshold": 25
     },
     {
       "action": "warning",
@@ -564,6 +565,16 @@
       "action": "warning",
       "file": "<flask>/src/flask/app.py",
       "kind": "loose_typing",
+      "line": 1102,
+      "message": "params [values: t.Any] \u2014 replace loose types with a dataclass or model; do not silence this with a shallow type alias",
+      "metric": 1,
+      "symbol": "url_for",
+      "threshold": 0
+    },
+    {
+      "action": "warning",
+      "file": "<flask>/src/flask/app.py",
+      "kind": "loose_typing",
       "line": 590,
       "message": "params [context: dict[str, t.Any]] \u2014 replace loose types with a dataclass or model; do not silence this with a shallow type alias",
       "metric": 1,
@@ -578,6 +589,16 @@
       "message": "returns dict[str, t.Any] \u2014 replace loose types with a dataclass or model; do not silence this with a shallow type alias",
       "metric": 1,
       "symbol": "make_shell_context",
+      "threshold": 0
+    },
+    {
+      "action": "warning",
+      "file": "<flask>/src/flask/app.py",
+      "kind": "loose_typing",
+      "line": 632,
+      "message": "params [options: t.Any] \u2014 replace loose types with a dataclass or model; do not silence this with a shallow type alias",
+      "metric": 1,
+      "symbol": "run",
       "threshold": 0
     },
     {
@@ -605,7 +626,7 @@
       "file": "<flask>/src/flask/app.py",
       "kind": "magic_string_default",
       "line": 546,
-      "message": "1 fallback string literal(s) (`or \"\"` / `|| \"?\"` / other 0-1 char sentinels) \u2014 hidden sentinel values; prefer a tighter contract with an optional string value or a dedicated default",
+      "message": "1 fallback string sentinel(s) (first: `\"\"` stored in `subdomain` at line 546) \u2014 hidden sentinel values like `or \"\"`; prefer a tighter contract with an optional string value or a dedicated default",
       "metric": 1,
       "symbol": "create_url_adapter",
       "threshold": 0
@@ -614,7 +635,24 @@
       "action": "warning",
       "file": "<flask>/src/flask/app.py",
       "kind": "mutated_parameter",
-      "line": 590,
+      "line": 1213,
+      "lines": [
+        1213
+      ],
+      "message": "mutates input parameter(s) [values] \u2014 caller-visible side effect; return a new value instead",
+      "metric": 1,
+      "symbol": "url_for",
+      "threshold": 0
+    },
+    {
+      "action": "warning",
+      "file": "<flask>/src/flask/app.py",
+      "kind": "mutated_parameter",
+      "line": 616,
+      "lines": [
+        616,
+        618
+      ],
       "message": "mutates input parameter(s) [context] \u2014 caller-visible side effect; return a new value instead",
       "metric": 1,
       "symbol": "update_template_context",
@@ -623,42 +661,17 @@
     {
       "action": "warning",
       "file": "<flask>/src/flask/app.py",
-      "kind": "nested_loop",
-      "line": 1381,
-      "message": "nested loop multiplies work per input item; combine the work or use a bulk operation.",
-      "metric": 2,
-      "symbol": "preprocess_request",
-      "threshold": 1
-    },
-    {
-      "action": "warning",
-      "file": "<flask>/src/flask/app.py",
-      "kind": "nested_loop",
-      "line": 1412,
-      "message": "nested loop multiplies work per input item; combine the work or use a bulk operation.",
+      "kind": "mutated_parameter",
+      "line": 739,
+      "lines": [
+        739,
+        740,
+        741
+      ],
+      "message": "mutates input parameter(s) [options] \u2014 caller-visible side effect; return a new value instead",
       "metric": 1,
-      "symbol": "process_response",
-      "threshold": 1
-    },
-    {
-      "action": "warning",
-      "file": "<flask>/src/flask/app.py",
-      "kind": "nested_loop",
-      "line": 1444,
-      "message": "nested loop multiplies work per input item; combine the work or use a bulk operation.",
-      "metric": 1,
-      "symbol": "do_teardown_request",
-      "threshold": 1
-    },
-    {
-      "action": "warning",
-      "file": "<flask>/src/flask/app.py",
-      "kind": "nested_loop",
-      "line": 615,
-      "message": "nested loop multiplies work per input item; combine the work or use a bulk operation.",
-      "metric": 1,
-      "symbol": "update_template_context",
-      "threshold": 1
+      "symbol": "run",
+      "threshold": 0
     },
     {
       "action": "warning",
@@ -685,7 +698,7 @@
       "file": "<flask>/src/flask/cli.py",
       "kind": "boolean_blindness",
       "line": 563,
-      "message": "4 boolean parameters \u2014 call sites are unreadable; consider an Enum or splitting the function",
+      "message": "4 boolean parameters \u2014 call sites are unreadable; consider an Enum, or split the function",
       "metric": 4,
       "symbol": "__init__",
       "threshold": 2
@@ -695,7 +708,7 @@
       "file": "<flask>/src/flask/cli.py",
       "kind": "boolean_blindness",
       "line": 935,
-      "message": "3 boolean parameters \u2014 call sites are unreadable; consider an Enum or splitting the function",
+      "message": "3 boolean parameters \u2014 call sites are unreadable; consider an Enum, or split the function",
       "metric": 3,
       "symbol": "run_command",
       "threshold": 2
@@ -709,15 +722,6 @@
       "metric": 2,
       "symbol": "FlaskGroup",
       "threshold": 1
-    },
-    {
-      "action": "warning",
-      "file": "<flask>/src/flask/cli.py",
-      "kind": "god_module",
-      "message": "fan-in 6 + fan-out 29 = 35 (threshold 25)",
-      "metric": 35,
-      "symbol": "flask.cli",
-      "threshold": 25
     },
     {
       "action": "warning",
@@ -773,6 +777,16 @@
       "action": "warning",
       "file": "<flask>/src/flask/cli.py",
       "kind": "loose_typing",
+      "line": 395,
+      "message": "returns t.Any \u2014 replace loose types with a dataclass or model; do not silence this with a shallow type alias",
+      "metric": 1,
+      "symbol": "decorator",
+      "threshold": 0
+    },
+    {
+      "action": "warning",
+      "file": "<flask>/src/flask/cli.py",
+      "kind": "loose_typing",
       "line": 413,
       "message": "returns t.Callable[[t.Callable[..., t.Any]], click.Command] \u2014 replace loose types with a dataclass or model; do not silence this with a shallow type alias",
       "metric": 1,
@@ -797,6 +811,26 @@
       "message": "returns t.Callable[[t.Callable[..., t.Any]], click.Group] \u2014 replace loose types with a dataclass or model; do not silence this with a shallow type alias",
       "metric": 1,
       "symbol": "group",
+      "threshold": 0
+    },
+    {
+      "action": "warning",
+      "file": "<flask>/src/flask/cli.py",
+      "kind": "loose_typing",
+      "line": 563,
+      "message": "params [extra: t.Any] \u2014 replace loose types with a dataclass or model; do not silence this with a shallow type alias",
+      "metric": 1,
+      "symbol": "__init__",
+      "threshold": 0
+    },
+    {
+      "action": "warning",
+      "file": "<flask>/src/flask/cli.py",
+      "kind": "loose_typing",
+      "line": 657,
+      "message": "params [extra: t.Any] \u2014 replace loose types with a dataclass or model; do not silence this with a shallow type alias",
+      "metric": 1,
+      "symbol": "make_context",
       "threshold": 0
     },
     {
@@ -834,7 +868,7 @@
       "file": "<flask>/src/flask/cli.py",
       "kind": "magic_string_default",
       "line": 1081,
-      "message": "1 fallback string literal(s) (`or \"\"` / `|| \"?\"` / other 0-1 char sentinels) \u2014 hidden sentinel values; prefer a tighter contract with an optional string value or a dedicated default",
+      "message": "1 fallback string sentinel(s) (first: `\"\"` passed to `append` at line 1081) \u2014 hidden sentinel values like `or \"\"`; prefer a tighter contract with an optional string value or a dedicated default",
       "metric": 1,
       "symbol": "routes_command",
       "threshold": 0
@@ -842,11 +876,55 @@
     {
       "action": "warning",
       "file": "<flask>/src/flask/cli.py",
-      "kind": "magic_string_default",
-      "line": 481,
-      "message": "1 fallback string literal(s) (`or \"\"` / `|| \"?\"` / other 0-1 char sentinels) \u2014 hidden sentinel values; prefer a tighter contract with an optional string value or a dedicated default",
+      "kind": "mutated_parameter",
+      "line": 420,
+      "lines": [
+        420
+      ],
+      "message": "mutates input parameter(s) [kwargs] \u2014 caller-visible side effect; return a new value instead",
       "metric": 1,
-      "symbol": "_set_debug",
+      "symbol": "command",
+      "threshold": 0
+    },
+    {
+      "action": "warning",
+      "file": "<flask>/src/flask/cli.py",
+      "kind": "mutated_parameter",
+      "line": 436,
+      "lines": [
+        436
+      ],
+      "message": "mutates input parameter(s) [kwargs] \u2014 caller-visible side effect; return a new value instead",
+      "metric": 1,
+      "symbol": "group",
+      "threshold": 0
+    },
+    {
+      "action": "warning",
+      "file": "<flask>/src/flask/cli.py",
+      "kind": "mutated_parameter",
+      "line": 572,
+      "lines": [
+        572,
+        583,
+        585
+      ],
+      "message": "mutates input parameter(s) [extra] \u2014 caller-visible side effect; return a new value instead",
+      "metric": 1,
+      "symbol": "__init__",
+      "threshold": 0
+    },
+    {
+      "action": "warning",
+      "file": "<flask>/src/flask/cli.py",
+      "kind": "mutated_parameter",
+      "line": 670,
+      "lines": [
+        670
+      ],
+      "message": "mutates input parameter(s) [extra] \u2014 caller-visible side effect; return a new value instead",
+      "metric": 1,
+      "symbol": "make_context",
       "threshold": 0
     },
     {
@@ -954,7 +1032,7 @@
       "file": "<flask>/src/flask/config.py",
       "kind": "nested_loop",
       "line": 176,
-      "message": "nested loop multiplies work per input item; combine the work or use a bulk operation.",
+      "message": "inner loop over `parts` walks an independent collection for each item of `sorted(os.environ)`; combine the work or use a bulk operation.",
       "metric": 1,
       "symbol": "from_prefixed_env",
       "threshold": 1
@@ -1024,8 +1102,8 @@
       "file": "<flask>/src/flask/ctx.py",
       "kind": "loose_typing",
       "line": 79,
-      "message": "params [default: t.Any] \u2014 replace loose types with a dataclass or model; do not silence this with a shallow type alias",
-      "metric": 1,
+      "message": "params [default: t.Any]; returns t.Any \u2014 replace loose types with a dataclass or model; do not silence this with a shallow type alias",
+      "metric": 2,
       "symbol": "pop",
       "threshold": 0
     },
@@ -1053,29 +1131,9 @@
       "action": "warning",
       "file": "<flask>/src/flask/debughelpers.py",
       "kind": "nested_loop",
-      "line": 116,
-      "message": "nested loop multiplies work per input item; combine the work or use a bulk operation.",
-      "metric": 1,
-      "symbol": "_dump_loader_info",
-      "threshold": 1
-    },
-    {
-      "action": "warning",
-      "file": "<flask>/src/flask/debughelpers.py",
-      "kind": "nested_loop",
       "line": 153,
       "message": "helper called in a loop also iterates; combine the work or use a bulk operation.",
       "metric": 3,
-      "symbol": "explain_template_loading_attempts",
-      "threshold": 1
-    },
-    {
-      "action": "warning",
-      "file": "<flask>/src/flask/debughelpers.py",
-      "kind": "nested_loop",
-      "line": 153,
-      "message": "nested loop multiplies work per input item; combine the work or use a bulk operation.",
-      "metric": 1,
       "symbol": "explain_template_loading_attempts",
       "threshold": 1
     },
@@ -1093,20 +1151,10 @@
       "action": "warning",
       "file": "<flask>/src/flask/globals.py",
       "kind": "shotgun_surgery_hazard",
-      "message": "depended on by 16 distinct modules \u2014 a change here scatters edits widely",
-      "metric": 16,
+      "message": "depended on by 12 distinct modules \u2014 a change here scatters edits widely",
+      "metric": 12,
       "symbol": "flask.globals",
       "threshold": 12
-    },
-    {
-      "action": "warning",
-      "file": "<flask>/src/flask/helpers.py",
-      "kind": "heavy_nested_function",
-      "line": 126,
-      "message": "nested function inside `stream_with_context` spans 16 lines \u2014 not a simple wrapper; it cannot be unit-tested in isolation (only reachable through `stream_with_context`), so extract it to module/class level",
-      "metric": 16,
-      "symbol": "generator",
-      "threshold": 15
     },
     {
       "action": "warning",
@@ -1116,6 +1164,16 @@
       "message": "returns t.Any \u2014 replace loose types with a dataclass or model; do not silence this with a shallow type alias",
       "metric": 1,
       "symbol": "decorator",
+      "threshold": 0
+    },
+    {
+      "action": "warning",
+      "file": "<flask>/src/flask/helpers.py",
+      "kind": "loose_typing",
+      "line": 200,
+      "message": "params [values: t.Any] \u2014 replace loose types with a dataclass or model; do not silence this with a shallow type alias",
+      "metric": 1,
+      "symbol": "url_for",
       "threshold": 0
     },
     {
@@ -1134,6 +1192,20 @@
       "kind": "loose_typing",
       "line": 402,
       "message": "returns dict[str, t.Any] \u2014 replace loose types with a dataclass or model; do not silence this with a shallow type alias",
+      "metric": 1,
+      "symbol": "_prepare_send_file_kwargs",
+      "threshold": 0
+    },
+    {
+      "action": "warning",
+      "file": "<flask>/src/flask/helpers.py",
+      "kind": "mutated_parameter",
+      "line": 406,
+      "lines": [
+        406,
+        408
+      ],
+      "message": "mutates input parameter(s) [kwargs] \u2014 caller-visible side effect; return a new value instead",
       "metric": 1,
       "symbol": "_prepare_send_file_kwargs",
       "threshold": 0
@@ -1180,6 +1252,32 @@
     },
     {
       "action": "warning",
+      "file": "<flask>/src/flask/json/__init__.py",
+      "kind": "mutated_parameter",
+      "line": 43,
+      "lines": [
+        43
+      ],
+      "message": "mutates input parameter(s) [kwargs] \u2014 caller-visible side effect; return a new value instead",
+      "metric": 1,
+      "symbol": "dumps",
+      "threshold": 0
+    },
+    {
+      "action": "warning",
+      "file": "<flask>/src/flask/json/__init__.py",
+      "kind": "mutated_parameter",
+      "line": 73,
+      "lines": [
+        73
+      ],
+      "message": "mutates input parameter(s) [kwargs] \u2014 caller-visible side effect; return a new value instead",
+      "metric": 1,
+      "symbol": "dump",
+      "threshold": 0
+    },
+    {
+      "action": "warning",
       "file": "<flask>/src/flask/json/provider.py",
       "kind": "divergent_change",
       "line": 19,
@@ -1196,6 +1294,16 @@
       "message": "params [o: t.Any]; returns t.Any \u2014 replace loose types with a dataclass or model; do not silence this with a shallow type alias",
       "metric": 2,
       "symbol": "_default",
+      "threshold": 0
+    },
+    {
+      "action": "warning",
+      "file": "<flask>/src/flask/json/provider.py",
+      "kind": "loose_typing",
+      "line": 138,
+      "message": "fields [default: t.Callable[[t.Any], t.Any]] \u2014 replace loose types with a dataclass or model",
+      "metric": 1,
+      "symbol": "DefaultJSONProvider",
       "threshold": 0
     },
     {
@@ -1266,6 +1374,21 @@
       "message": "returns t.Any \u2014 replace loose types with a dataclass or model; do not silence this with a shallow type alias",
       "metric": 1,
       "symbol": "_prepare_response_obj",
+      "threshold": 0
+    },
+    {
+      "action": "warning",
+      "file": "<flask>/src/flask/json/provider.py",
+      "kind": "mutated_parameter",
+      "line": 176,
+      "lines": [
+        176,
+        177,
+        178
+      ],
+      "message": "mutates input parameter(s) [kwargs] \u2014 caller-visible side effect; return a new value instead",
+      "metric": 1,
+      "symbol": "dumps",
       "threshold": 0
     },
     {
@@ -1573,7 +1696,7 @@
       "file": "<flask>/src/flask/json/tag.py",
       "kind": "loose_typing",
       "line": 87,
-      "message": "params [value: t.Any]; returns t.Any \u2014 replace loose types with a dataclass or model; do not silence this with a shallow type alias",
+      "message": "params [value: t.Any]; returns dict[str, t.Any] \u2014 replace loose types with a dataclass or model; do not silence this with a shallow type alias",
       "metric": 2,
       "symbol": "tag",
       "threshold": 0
@@ -1583,7 +1706,7 @@
       "file": "<flask>/src/flask/sansio/app.py",
       "kind": "boolean_blindness",
       "line": 279,
-      "message": "3 boolean parameters \u2014 call sites are unreadable; consider an Enum or splitting the function",
+      "message": "3 boolean parameters \u2014 call sites are unreadable; consider an Enum, or split the function",
       "metric": 3,
       "symbol": "__init__",
       "threshold": 2
@@ -1601,11 +1724,32 @@
     {
       "action": "warning",
       "file": "<flask>/src/flask/sansio/app.py",
-      "kind": "god_module",
-      "message": "fan-in 7 + fan-out 21 = 28 (threshold 25)",
-      "metric": 28,
-      "symbol": "flask.sansio.app",
-      "threshold": 25
+      "kind": "loose_typing",
+      "line": 248,
+      "message": "fields [jinja_options: dict[str, t.Any], default_config: dict[str, t.Any]] \u2014 replace loose types with a dataclass or model",
+      "metric": 2,
+      "symbol": "App",
+      "threshold": 0
+    },
+    {
+      "action": "warning",
+      "file": "<flask>/src/flask/sansio/app.py",
+      "kind": "loose_typing",
+      "line": 570,
+      "message": "params [options: t.Any] \u2014 replace loose types with a dataclass or model; do not silence this with a shallow type alias",
+      "metric": 1,
+      "symbol": "register_blueprint",
+      "threshold": 0
+    },
+    {
+      "action": "warning",
+      "file": "<flask>/src/flask/sansio/app.py",
+      "kind": "loose_typing",
+      "line": 605,
+      "message": "params [options: t.Any] \u2014 replace loose types with a dataclass or model; do not silence this with a shallow type alias",
+      "metric": 1,
+      "symbol": "add_url_rule",
+      "threshold": 0
     },
     {
       "action": "warning",
@@ -1630,21 +1774,25 @@
     {
       "action": "warning",
       "file": "<flask>/src/flask/sansio/app.py",
-      "kind": "nested_loop",
-      "line": 880,
-      "message": "nested loop multiplies work per input item; combine the work or use a bulk operation.",
-      "metric": 2,
-      "symbol": "_find_error_handler",
-      "threshold": 1
+      "kind": "mutated_parameter",
+      "line": 615,
+      "lines": [
+        615,
+        616
+      ],
+      "message": "mutates input parameter(s) [options] \u2014 caller-visible side effect; return a new value instead",
+      "metric": 1,
+      "symbol": "add_url_rule",
+      "threshold": 0
     },
     {
       "action": "warning",
       "file": "<flask>/src/flask/sansio/app.py",
       "kind": "nested_loop",
-      "line": 978,
-      "message": "nested loop multiplies work per input item; combine the work or use a bulk operation.",
-      "metric": 1,
-      "symbol": "inject_url_defaults",
+      "line": 880,
+      "message": "inner loop over `names` walks an independent collection for each item of `(code, None) if code is not None else (None,)`; combine the work or use a bulk operation.",
+      "metric": 2,
+      "symbol": "_find_error_handler",
       "threshold": 1
     },
     {
@@ -1681,6 +1829,16 @@
       "action": "warning",
       "file": "<flask>/src/flask/sansio/blueprints.py",
       "kind": "loose_typing",
+      "line": 256,
+      "message": "params [options: t.Any] \u2014 replace loose types with a dataclass or model; do not silence this with a shallow type alias",
+      "metric": 1,
+      "symbol": "register_blueprint",
+      "threshold": 0
+    },
+    {
+      "action": "warning",
+      "file": "<flask>/src/flask/sansio/blueprints.py",
+      "kind": "loose_typing",
       "line": 273,
       "message": "params [options: dict[str, t.Any]] \u2014 replace loose types with a dataclass or model; do not silence this with a shallow type alias",
       "metric": 1,
@@ -1710,9 +1868,29 @@
     {
       "action": "warning",
       "file": "<flask>/src/flask/sansio/blueprints.py",
+      "kind": "loose_typing",
+      "line": 413,
+      "message": "params [options: t.Any] \u2014 replace loose types with a dataclass or model; do not silence this with a shallow type alias",
+      "metric": 1,
+      "symbol": "add_url_rule",
+      "threshold": 0
+    },
+    {
+      "action": "warning",
+      "file": "<flask>/src/flask/sansio/blueprints.py",
+      "kind": "loose_typing",
+      "line": 87,
+      "message": "params [options: t.Any] \u2014 replace loose types with a dataclass or model; do not silence this with a shallow type alias",
+      "metric": 1,
+      "symbol": "add_url_rule",
+      "threshold": 0
+    },
+    {
+      "action": "warning",
+      "file": "<flask>/src/flask/sansio/blueprints.py",
       "kind": "magic_string_default",
-      "line": 308,
-      "message": "1 fallback string literal(s) (`or \"\"` / `|| \"?\"` / other 0-1 char sentinels) \u2014 hidden sentinel values; prefer a tighter contract with an optional string value or a dedicated default",
+      "line": 302,
+      "message": "1 fallback string sentinel(s) (first: `\"\"` stored in `name_prefix` at line 302) \u2014 hidden sentinel values like `or \"\"`; prefer a tighter contract with an optional string value or a dedicated default",
       "metric": 1,
       "symbol": "register",
       "threshold": 0
@@ -1720,8 +1898,35 @@
     {
       "action": "warning",
       "file": "<flask>/src/flask/sansio/blueprints.py",
+      "kind": "magic_string_default",
+      "line": 80,
+      "message": "1 fallback string sentinel(s) (first: `\"\"` stored in `self.name_prefix` at line 80) \u2014 hidden sentinel values like `or \"\"`; prefer a tighter contract with an optional string value or a dedicated default",
+      "metric": 1,
+      "symbol": "__init__",
+      "threshold": 0
+    },
+    {
+      "action": "warning",
+      "file": "<flask>/src/flask/sansio/blueprints.py",
       "kind": "mutated_parameter",
-      "line": 380,
+      "line": 103,
+      "lines": [
+        103,
+        108
+      ],
+      "message": "mutates input parameter(s) [options] \u2014 caller-visible side effect; return a new value instead",
+      "metric": 1,
+      "symbol": "add_url_rule",
+      "threshold": 0
+    },
+    {
+      "action": "warning",
+      "file": "<flask>/src/flask/sansio/blueprints.py",
+      "kind": "mutated_parameter",
+      "line": 386,
+      "lines": [
+        386
+      ],
       "message": "mutates input parameter(s) [parent_dict] \u2014 caller-visible side effect; return a new value instead",
       "metric": 1,
       "symbol": "extend",
@@ -1745,6 +1950,76 @@
       "message": "params [options: dict[str, t.Any]] \u2014 replace loose types with a dataclass or model; do not silence this with a shallow type alias",
       "metric": 1,
       "symbol": "_method_route",
+      "threshold": 0
+    },
+    {
+      "action": "warning",
+      "file": "<flask>/src/flask/sansio/scaffold.py",
+      "kind": "loose_typing",
+      "line": 296,
+      "message": "params [options: t.Any] \u2014 replace loose types with a dataclass or model; do not silence this with a shallow type alias",
+      "metric": 1,
+      "symbol": "get",
+      "threshold": 0
+    },
+    {
+      "action": "warning",
+      "file": "<flask>/src/flask/sansio/scaffold.py",
+      "kind": "loose_typing",
+      "line": 304,
+      "message": "params [options: t.Any] \u2014 replace loose types with a dataclass or model; do not silence this with a shallow type alias",
+      "metric": 1,
+      "symbol": "post",
+      "threshold": 0
+    },
+    {
+      "action": "warning",
+      "file": "<flask>/src/flask/sansio/scaffold.py",
+      "kind": "loose_typing",
+      "line": 312,
+      "message": "params [options: t.Any] \u2014 replace loose types with a dataclass or model; do not silence this with a shallow type alias",
+      "metric": 1,
+      "symbol": "put",
+      "threshold": 0
+    },
+    {
+      "action": "warning",
+      "file": "<flask>/src/flask/sansio/scaffold.py",
+      "kind": "loose_typing",
+      "line": 320,
+      "message": "params [options: t.Any] \u2014 replace loose types with a dataclass or model; do not silence this with a shallow type alias",
+      "metric": 1,
+      "symbol": "delete",
+      "threshold": 0
+    },
+    {
+      "action": "warning",
+      "file": "<flask>/src/flask/sansio/scaffold.py",
+      "kind": "loose_typing",
+      "line": 328,
+      "message": "params [options: t.Any] \u2014 replace loose types with a dataclass or model; do not silence this with a shallow type alias",
+      "metric": 1,
+      "symbol": "patch",
+      "threshold": 0
+    },
+    {
+      "action": "warning",
+      "file": "<flask>/src/flask/sansio/scaffold.py",
+      "kind": "loose_typing",
+      "line": 336,
+      "message": "params [options: t.Any] \u2014 replace loose types with a dataclass or model; do not silence this with a shallow type alias",
+      "metric": 1,
+      "symbol": "route",
+      "threshold": 0
+    },
+    {
+      "action": "warning",
+      "file": "<flask>/src/flask/sansio/scaffold.py",
+      "kind": "loose_typing",
+      "line": 368,
+      "message": "params [options: t.Any] \u2014 replace loose types with a dataclass or model; do not silence this with a shallow type alias",
+      "metric": 1,
+      "symbol": "add_url_rule",
       "threshold": 0
     },
     {
@@ -1791,10 +2066,50 @@
       "action": "warning",
       "file": "<flask>/src/flask/templating.py",
       "kind": "loose_typing",
+      "line": 136,
+      "message": "params [context: t.Any] \u2014 replace loose types with a dataclass or model; do not silence this with a shallow type alias",
+      "metric": 1,
+      "symbol": "render_template",
+      "threshold": 0
+    },
+    {
+      "action": "warning",
+      "file": "<flask>/src/flask/templating.py",
+      "kind": "loose_typing",
+      "line": 151,
+      "message": "params [context: t.Any] \u2014 replace loose types with a dataclass or model; do not silence this with a shallow type alias",
+      "metric": 1,
+      "symbol": "render_template_string",
+      "threshold": 0
+    },
+    {
+      "action": "warning",
+      "file": "<flask>/src/flask/templating.py",
+      "kind": "loose_typing",
       "line": 163,
       "message": "params [context: dict[str, t.Any]] \u2014 replace loose types with a dataclass or model; do not silence this with a shallow type alias",
       "metric": 1,
       "symbol": "_stream",
+      "threshold": 0
+    },
+    {
+      "action": "warning",
+      "file": "<flask>/src/flask/templating.py",
+      "kind": "loose_typing",
+      "line": 181,
+      "message": "params [context: t.Any] \u2014 replace loose types with a dataclass or model; do not silence this with a shallow type alias",
+      "metric": 1,
+      "symbol": "stream_template",
+      "threshold": 0
+    },
+    {
+      "action": "warning",
+      "file": "<flask>/src/flask/templating.py",
+      "kind": "loose_typing",
+      "line": 200,
+      "message": "params [context: t.Any] \u2014 replace loose types with a dataclass or model; do not silence this with a shallow type alias",
+      "metric": 1,
+      "symbol": "stream_template_string",
       "threshold": 0
     },
     {
@@ -1810,9 +2125,32 @@
     {
       "action": "warning",
       "file": "<flask>/src/flask/templating.py",
+      "kind": "loose_typing",
+      "line": 42,
+      "message": "params [options: t.Any] \u2014 replace loose types with a dataclass or model; do not silence this with a shallow type alias",
+      "metric": 1,
+      "symbol": "__init__",
+      "threshold": 0
+    },
+    {
+      "action": "warning",
+      "file": "<flask>/src/flask/templating.py",
+      "kind": "mutated_parameter",
+      "line": 44,
+      "lines": [
+        44
+      ],
+      "message": "mutates input parameter(s) [options] \u2014 caller-visible side effect; return a new value instead",
+      "metric": 1,
+      "symbol": "__init__",
+      "threshold": 0
+    },
+    {
+      "action": "warning",
+      "file": "<flask>/src/flask/templating.py",
       "kind": "nested_loop",
       "line": 117,
-      "message": "nested loop multiplies work per input item; combine the work or use a bulk operation.",
+      "message": "inner loop over `loader.list_templates()` walks an independent collection for each item of `self.app.iter_blueprints()`; combine the work or use a bulk operation.",
       "metric": 1,
       "symbol": "list_templates",
       "threshold": 1
@@ -1841,10 +2179,46 @@
       "action": "warning",
       "file": "<flask>/src/flask/testing.py",
       "kind": "mutated_parameter",
-      "line": 193,
+      "line": 196,
+      "lines": [
+        196
+      ],
       "message": "mutates input parameter(s) [kwargs] \u2014 caller-visible side effect; return a new value instead",
       "metric": 1,
       "symbol": "_request_from_builder_args",
+      "threshold": 0
+    },
+    {
+      "action": "warning",
+      "file": "<flask>/src/flask/testing.py",
+      "kind": "mutated_parameter",
+      "line": 296,
+      "lines": [
+        296
+      ],
+      "message": "mutates input parameter(s) [kwargs] \u2014 caller-visible side effect; return a new value instead",
+      "metric": 1,
+      "symbol": "invoke",
+      "threshold": 0
+    },
+    {
+      "action": "warning",
+      "file": "<flask>/src/flask/views.py",
+      "kind": "loose_typing",
+      "line": 64,
+      "message": "fields [decorators: t.ClassVar[list[t.Callable[..., t.Any]]]] \u2014 replace loose types with a dataclass or model",
+      "metric": 1,
+      "symbol": "View",
+      "threshold": 0
+    },
+    {
+      "action": "warning",
+      "file": "<flask>/src/flask/views.py",
+      "kind": "loose_typing",
+      "line": 86,
+      "message": "params [class_args: t.Any, class_kwargs: t.Any] \u2014 replace loose types with a dataclass or model; do not silence this with a shallow type alias",
+      "metric": 2,
+      "symbol": "as_view",
       "threshold": 0
     },
     {
@@ -1865,6 +2239,16 @@
       "message": "returns t.Any \u2014 replace loose types with a dataclass or model; do not silence this with a shallow type alias",
       "metric": 1,
       "symbol": "on_json_loading_failed",
+      "threshold": 0
+    },
+    {
+      "action": "warning",
+      "file": "<flask>/src/flask/wrappers.py",
+      "kind": "loose_typing",
+      "line": 31,
+      "message": "fields [json_module: t.Any, view_args: dict[str, t.Any] | None] \u2014 replace loose types with a dataclass or model",
+      "metric": 2,
+      "symbol": "Request",
       "threshold": 0
     }
   ]

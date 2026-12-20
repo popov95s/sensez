@@ -1,16 +1,19 @@
 //! Shared traversal building blocks used by every language walker.
-//!
-//! Each language owns its whole pre-order walk (traversal logic is coupled to
-//! one grammar's node kinds), but the bookkeeping that targets the shared
-//! [`Walked`] output is identical everywhere and lives here once.
 
+pub(crate) use super::node_query::{
+    chain_hit, fed_by_call, identifiers, is_field_child, last_segment, loop_subject, node_text,
+    perf_line, ChainShape,
+};
+use crate::profiles::comment_class::{self, CommentSyntax};
 use crate::profiles::comments;
 use crate::profiles::lexeme::BoundNames;
+use crate::profiles::node_names::NodeNames;
 use crate::spine::ir::tokens::{StructuralToken, TokenSpan};
 use crate::spine::ir::{
-    bump, record_attr, CommentSpan, FunctionUnit, PerfLine, SymbolKind, Walked,
+    bump, record_attr, CommentSpan, FallbackSite, FileId, FunctionUnit, StringFallback, SymbolKind,
+    Walked,
 };
-use std::collections::HashSet;
+use rustc_hash::FxHashSet;
 use tree_sitter::Node;
 
 /// One frame of a walker's lexical scope stack.
@@ -24,19 +27,34 @@ pub(crate) type LexemeFn = fn(Node, StructuralToken, &[u8], &[BoundNames]) -> u6
 
 /// A language's recursive visit function (the per-grammar walk body).
 pub(crate) type VisitFn =
-    fn(Node, &[u8], u32, &str, &mut Vec<Scope>, &mut Vec<BoundNames>, &mut Walked);
+    fn(Node, &[u8], FileId, &str, &mut Vec<Scope>, &mut Vec<BoundNames>, &mut Walked);
 
-/// A language's mutation-target resolver: the root identifier of a
-/// subscript/member chain plus whether the path crossed a member/attribute
-/// access (the node kinds and field names are per-grammar).
-pub(crate) type TargetRootFn = fn(Node, &[u8]) -> Option<(String, bool)>;
+/// Root identifier of a mutated subscript/member chain.
+pub(crate) enum MutationTarget {
+    /// `d["a"]["b"]`: the root itself is mutated.
+    Direct(String),
+    /// `m.items.push(...)`: the path crossed a member/attribute access.
+    ViaAttribute(String),
+}
 
-/// Drive one file's walk: set up the scope/bound-name stacks, run the
-/// language's `visit` from the root, and return the populated [`Walked`].
+impl MutationTarget {
+    pub(crate) fn via_attribute(self) -> Self {
+        match self {
+            MutationTarget::Direct(root) | MutationTarget::ViaAttribute(root) => {
+                MutationTarget::ViaAttribute(root)
+            }
+        }
+    }
+}
+
+/// A language's mutation-target resolver (node kinds and field names are per-grammar).
+pub(crate) type TargetRootFn = fn(Node, &[u8]) -> Option<MutationTarget>;
+
+/// Run the language's `visit` over one file and return the populated [`Walked`].
 pub(crate) fn run(
     root: Node,
     src: &[u8],
-    file_id: u32,
+    file_id: FileId,
     module_name: &str,
     visit: VisitFn,
 ) -> Walked {
@@ -56,12 +74,11 @@ pub(crate) fn run(
     out
 }
 
-/// [`run`] followed by the [`attach_method_attrs`] post-pass — the exact walk
-/// entry the Python and JS/TS profiles share (Rust has no method-attr pass).
+/// [`run`] followed by the [`attach_method_attrs`] post-pass.
 pub(crate) fn run_with_method_attrs(
     root: Node,
     src: &[u8],
-    file_id: u32,
+    file_id: FileId,
     module_name: &str,
     visit: VisitFn,
 ) -> Walked {
@@ -70,24 +87,14 @@ pub(crate) fn run_with_method_attrs(
     out
 }
 
-/// Count one identifier occurrence (intra-module usage analysis). Allocates a
-/// key only on first sight — repeat occurrences just bump the counter.
+/// Count one identifier occurrence for intra-module usage.
 pub(crate) fn credit_name(out: &mut Walked, node: Node, src: &[u8]) {
     if let Ok(text) = node.utf8_text(src) {
         bump(&mut out.usage.name_counts, text);
     }
 }
 
-/// Record member access (`obj.attr`, `mod::item`, `a.b.c`). When the base is
-/// a plain identifier the access is credited directly for typed-receiver
-/// tracking; otherwise the leaf attribute name is captured for heuristics
-/// (e.g. `x.inner.a` credits `inner → x` and records the leaf `a`).
-/// The field names are per-grammar (`object`/`attribute`, `object`/`property`,
-/// `value`/`field`, `path`/`name`).
-#[cfg_attr(
-    not(any(feature = "lang-javascript", feature = "lang-rust")),
-    allow(dead_code)
-)]
+/// Record member access `base.attr` by identifier base, else the leaf attribute name.
 pub(crate) fn credit_attr(
     out: &mut Walked,
     node: Node,
@@ -107,8 +114,7 @@ pub(crate) fn credit_attr(
     }
 }
 
-/// Record member access and preserve non-identifier base paths for languages
-/// whose type hints can attach to attribute paths (Python: `self.model: T`).
+/// [`credit_attr`] that also records non-identifier base paths (`self.model.x`).
 pub(crate) fn credit_attr_with_base_path(
     out: &mut Walked,
     node: Node,
@@ -116,29 +122,23 @@ pub(crate) fn credit_attr_with_base_path(
     base_field: &str,
     attr_field: &str,
 ) {
-    let Some(attr) = named_child_text(node, src, attr_field) else {
-        return;
+    let base_path = match ident_child_text(node, src, base_field) {
+        Some(_) => None,
+        None => named_child_text(node, src, base_field),
     };
-    if let Some(base) = ident_child_text(node, src, base_field) {
-        record_attr(&mut out.usage.attribute_accesses, base, attr);
-        return;
-    }
-    if let Some(base) = named_child_text(node, src, base_field) {
+    if let (Some(base), Some(attr)) = (base_path, named_child_text(node, src, attr_field)) {
         record_attr(&mut out.usage.attribute_path_accesses, base, attr);
     }
-    if !out.usage.chained_attribute_names.contains(attr) {
-        out.usage.chained_attribute_names.insert(attr.to_string());
-    }
+    credit_attr(out, node, src, base_field, attr_field);
 }
 
 fn named_child_text<'a>(node: Node<'a>, src: &'a [u8], field: &str) -> Option<&'a str> {
-    node.child_by_field_name(field)
-        .and_then(|n| n.utf8_text(src).ok())
+    node.field(field).and_then(|n| n.utf8_text(src).ok())
 }
 
 fn ident_child_text<'a>(node: Node<'a>, src: &'a [u8], field: &str) -> Option<&'a str> {
-    let child = node.child_by_field_name(field)?;
-    if child.kind() != "identifier" {
+    let child = node.field(field)?;
+    if child.kind_name() != "identifier" {
         return None;
     }
     child.utf8_text(src).ok()
@@ -150,32 +150,33 @@ pub(crate) fn credit_string(out: &mut Walked, value: &str) {
     }
 }
 
-/// Map a node to its structural token (per-grammar `map_kind`) and, when it
-/// is significant, emit it with its lexeme code (per-language `code`).
+/// Emit `node` with its lexeme code when `map_kind` gives it a structural token.
 pub(crate) fn emit_mapped(
     out: &mut Walked,
-    file_id: u32,
+    file_id: FileId,
     node: Node,
     src: &[u8],
     fn_bounds: &[BoundNames],
     map_kind: fn(&str) -> Option<StructuralToken>,
     code: LexemeFn,
 ) {
-    if let Some(tok) = map_kind(node.kind()) {
+    if let Some(tok) = map_kind(node.kind_name()) {
         emit(out, file_id, node, tok, code(node, tok, src, fn_bounds));
     }
 }
 
 /// Emit one structural token with its lexeme code and 1-indexed line span.
-pub(crate) fn emit(out: &mut Walked, file_id: u32, node: Node, tok: StructuralToken, code: u64) {
+pub(crate) fn emit(out: &mut Walked, file_id: FileId, node: Node, tok: StructuralToken, code: u64) {
     let start = node.start_position();
     let end = node.end_position();
     out.syntax.tokens.push(tok);
     out.syntax.lexemes.push(code);
     out.syntax.spans.push(TokenSpan {
         file_id,
-        start_row: (start.row + 1) as u32,
-        end_row: (end.row + 1) as u32,
+        start_row: saturating_u32(start.row + 1),
+        end_row: saturating_u32(end.row + 1),
+        start_byte: saturating_u32(node.start_byte()),
+        end_byte: saturating_u32(node.end_byte()),
     });
 }
 
@@ -190,14 +191,9 @@ pub(crate) fn register_method(out: &mut Walked, name: String, line: usize) {
     out.symbols.methods.push((name, line));
 }
 
-/// Post-pass (Python/JS/TS): fill each class's `method_attr_use` (method name →
-/// `self`/`this` attr set) from the `self_attrs` each method collected during
-/// its own body walk — avoiding a second per-method walk. A method is
-/// attributed to the innermost class enclosing its def line, and only when the
-/// class lists it as a direct method (so a function defined inside an `if` in a
-/// class body is correctly excluded).
+/// Fill each class's `method_attr_use` and `method_calls` from its direct methods' units.
 pub(crate) fn attach_method_attrs(out: &mut Walked) {
-    let assignments: Vec<(usize, String, HashSet<String>, HashSet<String>)> = out
+    let assignments: Vec<(usize, String, FxHashSet<String>, FxHashSet<String>)> = out
         .units
         .functions
         .iter()
@@ -214,8 +210,8 @@ pub(crate) fn attach_method_attrs(out: &mut Walked) {
                     (
                         i,
                         f.name.clone(),
-                        f.self_attrs.clone(),
-                        f.own_method_calls.clone(),
+                        (*f.self_attrs).clone(),
+                        (*f.own_method_calls).clone(),
                     )
                 })
         })
@@ -228,60 +224,81 @@ pub(crate) fn attach_method_attrs(out: &mut Walked) {
     }
 }
 
-/// Route a mutation target to the right set: `attr_mutated_names` when the path
-/// to the root identifier crossed a member/attribute access, else
-/// `mutated_names`. `target_root` is the per-grammar resolver (it knows the
-/// language's subscript/member node kinds and field names).
+/// Record the root of a mutated chain in `attr_mutated_names` or `mutated_names`.
 pub(crate) fn record_mutation_root(
     unit: &mut FunctionUnit,
     node: Node,
     src: &[u8],
     target_root: TargetRootFn,
 ) {
-    if let Some((root, via_attr)) = target_root(node, src) {
-        if via_attr {
+    let line = node.start_position().row + 1;
+    match target_root(node, src) {
+        Some(MutationTarget::ViaAttribute(root)) => {
+            unit.mutation_lines.push((root.clone(), line));
             unit.attr_mutated_names.insert(root);
-        } else {
+        }
+        Some(MutationTarget::Direct(root)) => {
+            unit.mutation_lines.push((root.clone(), line));
             unit.mutated_names.insert(root);
         }
+        None => {}
     }
 }
 
-/// Record a short string fallback literal occurrence.
-pub(crate) fn record_short_string_fallback(
+/// Remember the first line `recv` was subscripted with a string-literal key.
+pub(crate) fn record_str_key_line(unit: &mut FunctionUnit, recv: &str, line: usize) {
+    unit.str_key_lines.entry(recv.to_string()).or_insert(line);
+}
+
+/// Record a string-literal fallback; non-literal fallbacks are ignored.
+pub(crate) fn record_string_fallback(
     unit: &mut FunctionUnit,
-    literal_len: Option<usize>,
+    literal: Option<String>,
+    site: FallbackSite,
     line: usize,
 ) {
-    if literal_len.is_some_and(|len| len <= 1) {
-        unit.short_string_fallback_lines.push(line);
+    if let Some(literal) = literal {
+        unit.string_fallbacks.push(StringFallback {
+            line,
+            literal,
+            sink: site.sink,
+            target: site.target,
+        });
     }
 }
 
-/// Record a source comment span for shared post-walk attachment.
-pub(crate) fn record_comment_span(out: &mut Walked, node: Node) {
+/// Record a classified source comment span for shared post-walk attachment.
+pub(crate) fn record_comment_span(
+    out: &mut Walked,
+    node: Node,
+    parent: Option<Node>,
+    src: &[u8],
+    syntax: &CommentSyntax,
+) {
     out.units.comment_spans.push(CommentSpan {
         start_line: node.start_position().row + 1,
         end_line: node.end_position().row + 1,
+        class: comment_class::classify(node, parent, src, syntax),
     });
 }
 
-pub(crate) fn node_text<'a>(node: Node, src: &'a [u8]) -> Option<&'a str> {
-    node.utf8_text(src).ok()
+/// Record each comment of `block`, a run of adjacent comment children of `parent`.
+pub(crate) fn record_comment_block(
+    out: &mut Walked,
+    block: &[Node],
+    parent: Node,
+    src: &[u8],
+    syntax: &CommentSyntax,
+) {
+    out.units
+        .comment_spans
+        .extend(block.iter().map(|node| CommentSpan {
+            start_line: node.start_position().row + 1,
+            end_line: node.end_position().row + 1,
+            class: comment_class::classify_in(*node, block, Some(parent), src, syntax),
+        }));
 }
 
-pub(crate) fn perf_line(node: Node, src: &[u8], subject_fields: &[&str]) -> PerfLine {
-    PerfLine {
-        line: node.start_position().row + 1,
-        subject: loop_subject(node, src, subject_fields).unwrap_or_default(),
-    }
-}
-
-fn loop_subject(node: Node, src: &[u8], subject_fields: &[&str]) -> Option<String> {
-    subject_fields
-        .iter()
-        .find_map(|field| node.child_by_field_name(field))
-        .and_then(|n| node_text(n, src))
-        .filter(|text| text.len() <= 120)
-        .map(str::to_string)
+fn saturating_u32(count: usize) -> u32 {
+    u32::try_from(count).unwrap_or(u32::MAX)
 }

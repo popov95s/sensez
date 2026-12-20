@@ -1,36 +1,21 @@
-//! Embedding backend. Default: Model2Vec `potion-retrieval-32M` — a pure-Rust
-//! static embedding model (token lookup + pool, no ONNX runtime), downloaded
-//! from the HuggingFace Hub on first use and cached by the `hf-hub` layer.
-//!
-//! Embeddings are L2-normalized (`normalize = Some(true)`), so a dot product over
-//! two vectors equals their cosine similarity — what the linear search relies on.
+//! Embedding backend: Model2Vec static code embeddings, L2-normalized.
 
 use anyhow::{anyhow, Result};
 use model2vec_rs::model::StaticModel;
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 
-/// HuggingFace repo id for the default static retrieval model.
-pub(crate) const MODEL_ID: &str = "minishlab/potion-retrieval-32M";
+/// HuggingFace repo id for the default static code embedding model.
+pub(crate) const MODEL_ID: &str = "minishlab/potion-code-16M-v2";
 
-/// Loaded embedding model. Cheap to call; load once and reuse.
+/// Loaded embedding model, dropped with its last handle.
 pub struct Embedder {
     model: StaticModel,
 }
 
-static CACHED: OnceLock<Arc<Embedder>> = OnceLock::new();
-
 impl Embedder {
-    /// The shared process-wide embedder (downloading on first use).
+    /// Load the model from disk (downloading it on first use).
     pub fn load() -> Result<Arc<Self>> {
-        if let Some(cached) = CACHED.get() {
-            return Ok(Arc::clone(cached));
-        }
-        let built = Arc::new(Embedder { model: build()? });
-        let _ = CACHED.set(Arc::clone(&built));
-        Ok(match CACHED.get() {
-            Some(cached) => Arc::clone(cached),
-            None => built,
-        })
+        Ok(Arc::new(Embedder { model: build()? }))
     }
 
     pub fn model_id(&self) -> &'static str {
@@ -52,6 +37,6 @@ impl Embedder {
 }
 
 fn build() -> Result<StaticModel> {
-    StaticModel::from_pretrained(MODEL_ID, None, Some(true), None)
+    StaticModel::from_pretrained(super::model::model_dir()?, None, Some(true), None)
         .map_err(|e| anyhow!("loading Model2Vec model {MODEL_ID}: {e}"))
 }

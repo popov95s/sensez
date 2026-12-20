@@ -1,19 +1,9 @@
-//! Opt-in consistent-rename (near-miss Type-2) detection.
-//!
-//! The default suffix-array matcher is strict: it keeps every name/type/literal
-//! verbatim, so renaming an API breaks a clone. This pass relaxes that *only*
-//! under a consistent 1:1 renaming — it groups whole functions by an
-//! alpha-canonical key that renames identifiers and literals (by first-occurrence
-//! ordinal) while keeping operators and control-flow structure verbatim. Two
-//! functions share a key iff a consistent rename maps one onto the other.
-
-use crate::report::{ActionLevel, CloneClass, CloneOccurrence};
+use crate::config::model::Duplication;
+use crate::report::{ActionLevel, CloneClass, CloneDetector, CloneOccurrence};
 use crate::spine::parser::tokens::StructuralToken;
 use crate::spine::parser::ParsedFile;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
-/// Tag bit marking a kept (non-renameable) structural/operator code, so it can
-/// never collide with a small rename ordinal.
 const STRUCT_TAG: u64 = 1 << 63;
 
 struct Member {
@@ -22,9 +12,17 @@ struct Member {
     token_len: usize,
 }
 
+/// Shortest function the rename pass compares: twice the threshold unless `near_miss` asks for every size.
+pub fn min_tokens(config: &Duplication) -> usize {
+    match config.near_miss {
+        true => config.threshold,
+        false => config.threshold * 2,
+    }
+}
+
 /// Detect consistent-rename clone classes across `files` (function granularity).
 pub fn detect(files: &[&ParsedFile], threshold: usize) -> Vec<CloneClass> {
-    let mut groups: HashMap<Vec<u64>, Vec<Member>> = HashMap::new();
+    let mut groups: BTreeMap<Vec<u64>, Vec<Member>> = BTreeMap::new();
 
     for (idx, file) in files.iter().enumerate() {
         for func in super::top_level_functions(file) {
@@ -51,8 +49,6 @@ pub fn detect(files: &[&ParsedFile], threshold: usize) -> Vec<CloneClass> {
         if members.len() < 2 {
             continue;
         }
-        // Skip groups that are exact clones (already found by the suffix array):
-        // a genuine near-miss must have at least two differing raw sequences.
         if members.iter().all(|m| m.raw == members[0].raw) {
             continue;
         }
@@ -63,14 +59,14 @@ pub fn detect(files: &[&ParsedFile], threshold: usize) -> Vec<CloneClass> {
             token_length,
             occurrences,
             hint: Some("consistent-rename clone".to_string()),
+            detector: CloneDetector::NearMiss,
+            absorbed: Vec::new(),
         });
     }
     out
 }
 
-/// Tokens (kind, lexeme) of one top-level function, sliced by binary search
-/// over the file's row-sorted spans (see [`super::span_index_range`]).
-fn function_tokens(
+pub(super) fn function_tokens(
     file: &ParsedFile,
     func: &crate::spine::parser::FunctionUnit,
 ) -> Vec<(StructuralToken, u64)> {
@@ -83,10 +79,7 @@ fn function_tokens(
         .collect()
 }
 
-/// Alpha-canonical key: renameable tokens (identifiers/literals) become their
-/// first-occurrence ordinal; everything else (operators, calls, control flow)
-/// keeps its verbatim code, tagged so the two namespaces never collide.
-fn canonical_key(tokens: &[(StructuralToken, u64)]) -> Vec<u64> {
+pub(super) fn canonical_key(tokens: &[(StructuralToken, u64)]) -> Vec<u64> {
     let mut ordinal: HashMap<u64, u64> = HashMap::new();
     tokens
         .iter()
@@ -107,3 +100,7 @@ fn is_renameable(tok: StructuralToken) -> bool {
         StructuralToken::GenericIdentifier | StructuralToken::GenericLiteral
     )
 }
+
+#[cfg(test)]
+#[path = "near_miss_tests.rs"]
+mod tests;

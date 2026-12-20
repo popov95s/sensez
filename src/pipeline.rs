@@ -1,9 +1,9 @@
-//! End-to-end scan orchestration shared by the CLI and the Python surface.
+//! End-to-end scan orchestration shared by the CLI, MCP server and LSP.
 
 use crate::config::model::Config;
 use crate::noze;
 use crate::profiles::registry;
-use crate::report::{AnalysisReport, ScanStage};
+use crate::report::{AnalysisReport, ScanIssue, ScanStage};
 use crate::reporter::{self, Format};
 use crate::spine::parser::ParsedFile;
 use crate::spine::{crawler, graph};
@@ -12,74 +12,102 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
+#[path = "pipeline_child.rs"]
+mod child;
 #[path = "pipeline_session.rs"]
 mod session;
-use session::AnalysisSession;
+pub(crate) use child::{isolate_service_scans, write_service_scan};
+use session::{AnalysisSession, ParseCache};
 
 static SERVICE_SESSION: OnceLock<AnalysisSession> = OnceLock::new();
 
-/// Crawl, parse, build the graph, run analyzers, apply triaged suppressions
-/// and precision ranking. Returns the report and a module→file map (needed for
-/// diff filtering via [`crate::diff::apply`]).
+/// Crawl, parse, build the graph, run analyzers, apply triaged suppressions and precision ranking.
 pub fn analyze_path(
     path: &Path,
     threshold: Option<usize>,
 ) -> Result<(AnalysisReport, HashMap<String, PathBuf>)> {
-    analyze_path_inner(path, threshold, None)
+    analyze_path_with_config(path, threshold)
+        .map(|(report, module_files, _)| (report, module_files))
 }
 
-#[cfg(test)]
-fn analyze_path_in_session(
-    session: &AnalysisSession,
+/// [`analyze_path`] plus the configuration the scan ran on.
+pub(crate) fn analyze_path_with_config(
+    path: &Path,
+    threshold: Option<usize>,
+) -> Result<(AnalysisReport, HashMap<String, PathBuf>, Config)> {
+    analyze_keeping_config(
+        path,
+        threshold,
+        ParseCache::Off,
+        Config::load_for_scan(path),
+    )
+}
+
+/// [`analyze_path`] for the scan child: reuses `.sensez/parse-cache/` unless `SENSEZ_PARSE_CACHE=0`.
+pub(crate) fn analyze_path_for_child(
     path: &Path,
     threshold: Option<usize>,
 ) -> Result<(AnalysisReport, HashMap<String, PathBuf>)> {
-    let loaded = Config::load_for_scan(path);
-    analyze_with_config(path, threshold, Some(session), loaded)
+    let cache = match crate::spine::cache::disk::enabled() {
+        true => ParseCache::Disk,
+        false => ParseCache::Off,
+    };
+    analyze_keeping_config(path, threshold, cache, Config::load_for_scan(path))
+        .map(|(report, module_files, _)| (report, module_files))
 }
 
+/// [`analyze_path`] for the long-lived MCP/LSP service.
 pub(crate) fn analyze_path_in_service(
     path: &Path,
     threshold: Option<usize>,
 ) -> Result<(AnalysisReport, HashMap<String, PathBuf>)> {
-    let session = SERVICE_SESSION.get_or_init(AnalysisSession::default);
     let loaded = Config::load_for_scan(path);
-    if loaded.0.cache_enabled() {
-        analyze_with_config(path, threshold, Some(session), loaded)
-    } else {
-        analyze_path(path, threshold)
+    if let Some(exe) = child::exe().filter(|_| !loaded.0.cache_enabled()) {
+        if let Some(scan) = child::analyze(exe, path, threshold)? {
+            return Ok(scan);
+        }
     }
+    let session = SERVICE_SESSION.get_or_init(AnalysisSession::default);
+    analyze_loaded_in_service(session, path, threshold, loaded)
 }
 
 #[cfg(test)]
-fn analyze_path_in_service_with_session(
+fn analyze_in_session(
     session: &AnalysisSession,
     path: &Path,
     threshold: Option<usize>,
 ) -> Result<(AnalysisReport, HashMap<String, PathBuf>)> {
-    let loaded = Config::load_for_scan(path);
-    if loaded.0.cache_enabled() {
-        analyze_with_config(path, threshold, Some(session), loaded)
-    } else {
-        analyze_path(path, threshold)
-    }
+    analyze_loaded_in_service(session, path, threshold, Config::load_for_scan(path))
 }
 
-fn analyze_path_inner(
+fn analyze_loaded_in_service(
+    session: &AnalysisSession,
     path: &Path,
     threshold: Option<usize>,
-    session: Option<&AnalysisSession>,
+    loaded: (Config, Vec<ScanIssue>),
 ) -> Result<(AnalysisReport, HashMap<String, PathBuf>)> {
-    let loaded = Config::load_for_scan(path);
-    analyze_with_config(path, threshold, session, loaded)
+    let cached_session = loaded.0.cache_enabled().then_some(session);
+    analyze_with_config(path, threshold, cached_session, loaded)
 }
 
 fn analyze_with_config(
     path: &Path,
     threshold: Option<usize>,
     session: Option<&AnalysisSession>,
-    (mut config, config_issues): (Config, Vec<crate::report::ScanIssue>),
+    loaded: (Config, Vec<ScanIssue>),
 ) -> Result<(AnalysisReport, HashMap<String, PathBuf>)> {
+    let cache = session.map_or(ParseCache::Off, ParseCache::Session);
+    analyze_keeping_config(path, threshold, cache, loaded)
+        .map(|(report, module_files, _)| (report, module_files))
+}
+
+fn analyze_keeping_config(
+    path: &Path,
+    threshold: Option<usize>,
+    cache: ParseCache,
+    (mut config, config_issues): (Config, Vec<ScanIssue>),
+) -> Result<(AnalysisReport, HashMap<String, PathBuf>, Config)> {
+    let config_signature = config.signature();
     if let Some(value) = threshold {
         config.duplication.threshold = value;
     }
@@ -90,22 +118,40 @@ fn analyze_with_config(
     })
     .with_context(|| format!("crawling {}", path.display()))?;
     timer.lap("crawl");
-    let project = if session.is_some() && config_issues.is_empty() && discovery.issues.is_empty() {
-        crate::spine::cache::load_project(&discovery.files).ok()
-    } else {
-        None
+    let mut cache_issues = Vec::new();
+    let project = match cache {
+        ParseCache::Off => None,
+        ParseCache::Disk => crate::spine::cache::load_project(&discovery.files).ok(),
+        ParseCache::Session(_) => match crate::spine::cache::load_project(&discovery.files) {
+            Ok(project) => Some(project),
+            Err(err) => {
+                cache_issues.push(ScanIssue {
+                    stage: ScanStage::Discover,
+                    file: None,
+                    message: format!("analysis cache skipped: {err:#}"),
+                });
+                None
+            }
+        },
     };
-    observe_source_state(path, config.signature(), project.as_ref());
+    if let ParseCache::Session(_) = cache {
+        observe_source_state(path, config.signature(), project.as_ref());
+    }
     if project.is_some() {
         timer.lap("fingerprint");
     } else {
         timer.cache_disabled();
     }
     let mut changed_paths = Vec::new();
-    let parsed = match (session, project.as_ref()) {
-        (Some(session), Some(project)) => {
+    let parsed = match (cache, project.as_ref()) {
+        (ParseCache::Session(session), Some(project)) => {
             let (parsed, stats) = session.parse(path, project);
             changed_paths = stats.changed_paths.clone();
+            timer.incremental_cache(stats, project.sources.len());
+            parsed
+        }
+        (ParseCache::Disk, Some(project)) => {
+            let (parsed, stats) = crate::spine::cache::disk::parse(path, project, config_signature);
             timer.incremental_cache(stats, project.sources.len());
             parsed
         }
@@ -127,17 +173,15 @@ fn analyze_with_config(
     let mut report = noze::run_with_root(&parsed.files, &graph, &config, Some(path));
     report.meta.issues.extend(config_issues);
     report.meta.issues.extend(discovery.issues);
-    debug_assert_eq!(
-        discovery.skipped,
-        report
-            .meta
-            .issues
-            .iter()
-            .filter(|issue| issue.stage == ScanStage::Discover)
-            .count()
-    );
     report.meta.issues.extend(parsed.issues);
-    report.meta.files_skipped = report.meta.issues.len();
+    drop_in_background(parsed.files);
+    report.meta.issues.extend(cache_issues);
+    report.meta.files_skipped = report
+        .meta
+        .issues
+        .iter()
+        .filter(|issue| issue.file.is_some())
+        .count();
     timer.lap("analyze");
 
     let mut module_files: HashMap<String, PathBuf> = HashMap::new();
@@ -151,10 +195,15 @@ fn analyze_with_config(
             .or_insert_with(|| n.file_path.clone());
     }
 
-    crate::brainz::apply_suppressions(path, &mut report);
+    crate::brainz::apply_suppressions(path, &config.accept, &mut report);
     crate::brainz::rank_by_precision(path, &mut report);
 
-    Ok((report, module_files))
+    Ok((report, module_files, config))
+}
+
+/// Frees `value` on a detached thread so the caller can move on.
+fn drop_in_background<T: Send + 'static>(value: T) {
+    std::thread::spawn(move || drop(value));
 }
 
 fn observe_source_state(
@@ -281,14 +330,17 @@ pub fn scan(path: &Path, threshold: Option<usize>, format: Format, max: usize) -
     let (mut report, _module_files) = analyze_path(path, threshold)?;
     noze::limit(&mut report, max);
     match format {
-        Format::Json => reporter::to_json(&report),
-        Format::Terminal => Ok(reporter::render(&report, false)),
+        Format::Json => reporter::to_json(&report, reporter::ScanDiagnostics::from_env()),
+        Format::Terminal => Ok(reporter::render(&report, reporter::Glossary::Hidden)),
     }
 }
 
 #[cfg(test)]
-#[path = "pipeline_session_tests.rs"]
-mod session_tests;
+#[path = "pipeline_incremental_tests.rs"]
+mod incremental_tests;
+#[cfg(test)]
+#[path = "pipeline_scope_tests.rs"]
+mod scope_tests;
 #[cfg(test)]
 #[path = "pipeline_tests.rs"]
 mod tests;
