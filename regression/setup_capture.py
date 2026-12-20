@@ -197,7 +197,7 @@ def _read_pty(master: int, proc: subprocess.Popen[bytes], answer: str) -> bytear
             if not chunk:
                 break
             transcript.extend(chunk)
-        if not answered and b"Install Sensez globally" in transcript:
+        if not answered and b"[y/N]" in transcript:
             os.write(master, answer.encode())
             answered = True
         if proc.poll() is not None and not ready:

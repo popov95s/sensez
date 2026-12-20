@@ -193,7 +193,7 @@ fn triage_finding() -> Value {
                         issue (e.g. 'dead' code that is actually invoked \
                         dynamically). Use only when the analysis itself erred.\n\
                         • 'clear' — remove a previous verdict.\n\
-                        Stored locally, never exported. Debt-marked findings stop \
+                        Stored locally, never uploaded. Debt-marked findings stop \
                         being surfaced as stale; false positives feed a per-pillar \
                         accuracy signal and are excluded from resolved-value counts.",
         "inputSchema": {

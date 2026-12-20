@@ -1,6 +1,7 @@
 //! Per-branch rollup of the event log: what sensez caught and fixed on each branch.
 
-use super::events::{Event, Origin, Resolved};
+use super::events::{Event, Resolved};
+use super::hub::UNBRANCHED;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -16,7 +17,7 @@ struct BranchTally {
     gate_blocks: u64,
     resolved: u64,
     reintroduced: u64,
-    full_scan_findings: Vec<u64>,
+    scan_findings: Vec<u64>,
 }
 
 impl BranchTally {
@@ -34,7 +35,6 @@ impl BranchTally {
         self.last_ts = event.ts();
         match event {
             Event::Scan {
-                origin,
                 reported,
                 resolved,
                 reintroduced,
@@ -43,9 +43,7 @@ impl BranchTally {
                 self.scans += 1;
                 self.resolved += total(resolved);
                 self.reintroduced += total(reintroduced);
-                if *origin != Origin::Gate {
-                    self.full_scan_findings.push(reported.values().sum());
-                }
+                self.scan_findings.push(reported.values().sum());
             }
             Event::AutoResolve {
                 resolved,
@@ -60,10 +58,14 @@ impl BranchTally {
         }
     }
 
-    fn findings_change(&self) -> Option<i64> {
-        let first = *self.full_scan_findings.first()?;
-        let last = *self.full_scan_findings.last()?;
-        (self.full_scan_findings.len() > 1).then(|| last as i64 - first as i64)
+    /// Unknown for `unbranched`, which pools unrelated detached checkouts.
+    fn findings_change(&self, branch: &str) -> Option<i64> {
+        if branch == UNBRANCHED || self.scan_findings.len() < 2 {
+            return None;
+        }
+        let first = i64::try_from(*self.scan_findings.first()?).ok()?;
+        let last = i64::try_from(*self.scan_findings.last()?).ok()?;
+        Some(last - first)
     }
 
     fn to_json(&self, branch: &str) -> Value {
@@ -77,10 +79,9 @@ impl BranchTally {
             "gate_blocks": self.gate_blocks,
             "resolved": self.resolved,
             "reintroduced": self.reintroduced,
-            "full_scans": self.full_scan_findings.len(),
-            "findings_first_full_scan": self.full_scan_findings.first(),
-            "findings_last_full_scan": self.full_scan_findings.last(),
-            "findings_change": self.findings_change(),
+            "findings_first_scan": self.scan_findings.first(),
+            "findings_last_scan": self.scan_findings.last(),
+            "findings_change": self.findings_change(branch),
         })
     }
 }
