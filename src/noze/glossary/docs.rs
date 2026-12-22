@@ -612,11 +612,11 @@ FindingDocs {
         fixes: &[
             LanguageBlock {
                 language: "python",
-                body: "Give each kind one object that holds its values and behaviour, and choose it in a single `match`.",
+                body: "Give each kind one object that holds its values and behaviour, and choose it in one function.",
             },
             LanguageBlock {
                 language: "typescript",
-                body: "Give each kind one object that holds its values and behaviour, and choose it in a single `switch`.",
+                body: "Give each kind one object that holds its values and behaviour, and choose it in one function.",
             },
         ],
     },

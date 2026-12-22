@@ -13,9 +13,8 @@ PAYPAL = PaymentMethod(fee="3%", label="PayPal", icon="paypal.svg")
 
 
 def payment_method(kind: str) -> PaymentMethod:
-    match kind:
-        case "card":
-            return CARD
-        case "paypal":
-            return PAYPAL
+    if kind == "card":
+        return CARD
+    if kind == "paypal":
+        return PAYPAL
     raise ValueError(kind)

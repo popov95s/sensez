@@ -3178,7 +3178,7 @@ Adding a kind means finding and editing every function that tells the kinds apar
     <details class="sensez-proposed-fix" markdown="1">
     <summary>Proposed fix</summary>
 
-    Give each kind one object that holds its values and behaviour, and choose it in a single `match`.
+    Give each kind one object that holds its values and behaviour, and choose it in one function.
 
     ```python
     from dataclasses import dataclass
@@ -3196,11 +3196,10 @@ Adding a kind means finding and editing every function that tells the kinds apar
 
 
     def payment_method(kind: str) -> PaymentMethod:
-        match kind:
-            case "card":
-                return CARD
-            case "paypal":
-                return PAYPAL
+        if kind == "card":
+            return CARD
+        if kind == "paypal":
+            return PAYPAL
         raise ValueError(kind)
     ```
     </details>
@@ -3243,7 +3242,7 @@ Adding a kind means finding and editing every function that tells the kinds apar
     <details class="sensez-proposed-fix" markdown="1">
     <summary>Proposed fix</summary>
 
-    Give each kind one object that holds its values and behaviour, and choose it in a single `switch`.
+    Give each kind one object that holds its values and behaviour, and choose it in one function.
 
     ```ts
     type PaymentKind = "card" | "paypal";
