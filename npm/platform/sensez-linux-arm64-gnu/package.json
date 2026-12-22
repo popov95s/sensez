@@ -1,6 +1,6 @@
 {
   "name": "sensez-linux-arm64-gnu",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "description": "Sensez native binary for Linux arm64",
   "license": "MIT",
   "repository": {
