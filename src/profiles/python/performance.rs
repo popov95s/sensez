@@ -94,7 +94,17 @@ fn call_fact(node: Node, src: &[u8]) -> Option<CallFact> {
     call.awaited = node
         .parent()
         .is_some_and(|parent| parent.kind_name() == "await");
+    call.argument_of = consuming_call(node);
     Some(call)
+}
+
+/// Start byte of the call that takes `node`'s value as an argument.
+fn consuming_call(node: Node) -> Option<usize> {
+    std::iter::successors(node.parent(), Node::parent)
+        .find(|parent| !matches!(parent.kind_name(), "await" | "keyword_argument"))
+        .filter(|parent| parent.kind_name() == "argument_list")
+        .and_then(|arguments| arguments.parent())
+        .map(|call| call.start_byte())
 }
 
 fn iteration_call(node: Node, src: &[u8], call: &CallFact) -> Option<CallFact> {

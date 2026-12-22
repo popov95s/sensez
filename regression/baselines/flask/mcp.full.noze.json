@@ -198,7 +198,7 @@
       "cycles": 2,
       "dead_code": 5,
       "duplication": 4,
-      "smells": 190
+      "smells": 177
     },
     "truncated": false
   },
@@ -586,19 +586,6 @@
       "action": "warning",
       "file": "<flask>/src/flask/app.py",
       "kind": "mutated_parameter",
-      "line": 1213,
-      "lines": [
-        1213
-      ],
-      "message": "mutates input parameter(s) [values] \u2014 caller-visible side effect; return a new value instead",
-      "metric": 1,
-      "symbol": "url_for",
-      "threshold": 0
-    },
-    {
-      "action": "warning",
-      "file": "<flask>/src/flask/app.py",
-      "kind": "mutated_parameter",
       "line": 616,
       "lines": [
         616,
@@ -607,21 +594,6 @@
       "message": "mutates input parameter(s) [context] \u2014 caller-visible side effect; return a new value instead",
       "metric": 1,
       "symbol": "update_template_context",
-      "threshold": 0
-    },
-    {
-      "action": "warning",
-      "file": "<flask>/src/flask/app.py",
-      "kind": "mutated_parameter",
-      "line": 739,
-      "lines": [
-        739,
-        740,
-        741
-      ],
-      "message": "mutates input parameter(s) [options] \u2014 caller-visible side effect; return a new value instead",
-      "metric": 1,
-      "symbol": "run",
       "threshold": 0
     },
     {
@@ -828,54 +800,13 @@
       "action": "warning",
       "file": "<flask>/src/flask/cli.py",
       "kind": "mutated_parameter",
-      "line": 420,
+      "line": 585,
       "lines": [
-        420
-      ],
-      "message": "mutates input parameter(s) [kwargs] \u2014 caller-visible side effect; return a new value instead",
-      "metric": 1,
-      "symbol": "command",
-      "threshold": 0
-    },
-    {
-      "action": "warning",
-      "file": "<flask>/src/flask/cli.py",
-      "kind": "mutated_parameter",
-      "line": 436,
-      "lines": [
-        436
-      ],
-      "message": "mutates input parameter(s) [kwargs] \u2014 caller-visible side effect; return a new value instead",
-      "metric": 1,
-      "symbol": "group",
-      "threshold": 0
-    },
-    {
-      "action": "warning",
-      "file": "<flask>/src/flask/cli.py",
-      "kind": "mutated_parameter",
-      "line": 572,
-      "lines": [
-        572,
-        583,
         585
       ],
       "message": "mutates input parameter(s) [extra] \u2014 caller-visible side effect; return a new value instead",
       "metric": 1,
       "symbol": "__init__",
-      "threshold": 0
-    },
-    {
-      "action": "warning",
-      "file": "<flask>/src/flask/cli.py",
-      "kind": "mutated_parameter",
-      "line": 670,
-      "lines": [
-        670
-      ],
-      "message": "mutates input parameter(s) [extra] \u2014 caller-visible side effect; return a new value instead",
-      "metric": 1,
-      "symbol": "make_context",
       "threshold": 0
     },
     {
@@ -1149,20 +1080,6 @@
     },
     {
       "action": "warning",
-      "file": "<flask>/src/flask/helpers.py",
-      "kind": "mutated_parameter",
-      "line": 406,
-      "lines": [
-        406,
-        408
-      ],
-      "message": "mutates input parameter(s) [kwargs] \u2014 caller-visible side effect; return a new value instead",
-      "metric": 1,
-      "symbol": "_prepare_send_file_kwargs",
-      "threshold": 0
-    },
-    {
-      "action": "warning",
       "file": "<flask>/src/flask/json/__init__.py",
       "kind": "loose_typing",
       "line": 108,
@@ -1199,32 +1116,6 @@
       "message": "returns t.Any \u2014 replace loose types with a dataclass or model; do not silence this with a shallow type alias",
       "metric": 1,
       "symbol": "loads",
-      "threshold": 0
-    },
-    {
-      "action": "warning",
-      "file": "<flask>/src/flask/json/__init__.py",
-      "kind": "mutated_parameter",
-      "line": 43,
-      "lines": [
-        43
-      ],
-      "message": "mutates input parameter(s) [kwargs] \u2014 caller-visible side effect; return a new value instead",
-      "metric": 1,
-      "symbol": "dumps",
-      "threshold": 0
-    },
-    {
-      "action": "warning",
-      "file": "<flask>/src/flask/json/__init__.py",
-      "kind": "mutated_parameter",
-      "line": 73,
-      "lines": [
-        73
-      ],
-      "message": "mutates input parameter(s) [kwargs] \u2014 caller-visible side effect; return a new value instead",
-      "metric": 1,
-      "symbol": "dump",
       "threshold": 0
     },
     {
@@ -1325,21 +1216,6 @@
       "message": "returns t.Any \u2014 replace loose types with a dataclass or model; do not silence this with a shallow type alias",
       "metric": 1,
       "symbol": "_prepare_response_obj",
-      "threshold": 0
-    },
-    {
-      "action": "warning",
-      "file": "<flask>/src/flask/json/provider.py",
-      "kind": "mutated_parameter",
-      "line": 176,
-      "lines": [
-        176,
-        177,
-        178
-      ],
-      "message": "mutates input parameter(s) [kwargs] \u2014 caller-visible side effect; return a new value instead",
-      "metric": 1,
-      "symbol": "dumps",
       "threshold": 0
     },
     {
@@ -1725,20 +1601,6 @@
     {
       "action": "warning",
       "file": "<flask>/src/flask/sansio/app.py",
-      "kind": "mutated_parameter",
-      "line": 615,
-      "lines": [
-        615,
-        616
-      ],
-      "message": "mutates input parameter(s) [options] \u2014 caller-visible side effect; return a new value instead",
-      "metric": 1,
-      "symbol": "add_url_rule",
-      "threshold": 0
-    },
-    {
-      "action": "warning",
-      "file": "<flask>/src/flask/sansio/app.py",
       "kind": "nested_loop",
       "line": 880,
       "message": "inner loop over `names` walks an independent collection for each item of `(code, None) if code is not None else (None,)`; combine the work or use a bulk operation.",
@@ -1854,20 +1716,6 @@
       "message": "1 fallback string sentinel(s) (first: `\"\"` stored in `self.name_prefix` at line 80) \u2014 hidden sentinel values like `or \"\"`; prefer a tighter contract with an optional string value or a dedicated default",
       "metric": 1,
       "symbol": "__init__",
-      "threshold": 0
-    },
-    {
-      "action": "warning",
-      "file": "<flask>/src/flask/sansio/blueprints.py",
-      "kind": "mutated_parameter",
-      "line": 103,
-      "lines": [
-        103,
-        108
-      ],
-      "message": "mutates input parameter(s) [options] \u2014 caller-visible side effect; return a new value instead",
-      "metric": 1,
-      "symbol": "add_url_rule",
       "threshold": 0
     },
     {
@@ -2086,19 +1934,6 @@
     {
       "action": "warning",
       "file": "<flask>/src/flask/templating.py",
-      "kind": "mutated_parameter",
-      "line": 44,
-      "lines": [
-        44
-      ],
-      "message": "mutates input parameter(s) [options] \u2014 caller-visible side effect; return a new value instead",
-      "metric": 1,
-      "symbol": "__init__",
-      "threshold": 0
-    },
-    {
-      "action": "warning",
-      "file": "<flask>/src/flask/templating.py",
       "kind": "nested_loop",
       "line": 117,
       "message": "inner loop over `loader.list_templates()` walks an independent collection for each item of `self.app.iter_blueprints()`; combine the work or use a bulk operation.",
@@ -2137,19 +1972,6 @@
       "message": "mutates input parameter(s) [kwargs] \u2014 caller-visible side effect; return a new value instead",
       "metric": 1,
       "symbol": "_request_from_builder_args",
-      "threshold": 0
-    },
-    {
-      "action": "warning",
-      "file": "<flask>/src/flask/testing.py",
-      "kind": "mutated_parameter",
-      "line": 296,
-      "lines": [
-        296
-      ],
-      "message": "mutates input parameter(s) [kwargs] \u2014 caller-visible side effect; return a new value instead",
-      "metric": 1,
-      "symbol": "invoke",
       "threshold": 0
     },
     {

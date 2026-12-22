@@ -1,10 +1,11 @@
 //! Test files that replace the module their subject under test comes from.
 
 use super::mock_modules::{ModuleKeys, ReachedMember};
+use super::subject_calls::subject_calls;
 use super::{make, Measure, SmellContext};
 use crate::config::smells::{Smells, Strictness};
 use crate::report::{Severity, SmellFinding, SmellKind};
-use crate::spine::ir::{FunctionUnit, MockFidelity, MockHost, MockScope, MockTarget};
+use crate::spine::ir::{MockFidelity, MockHost, MockScope, MockTarget};
 use crate::spine::parser::ParsedFile;
 
 pub(super) fn detect(
@@ -16,10 +17,7 @@ pub(super) fn detect(
     if !ctx.test_source || mocks.is_empty() || !config.is_enabled(SmellKind::MockedSubject) {
         return Vec::new();
     }
-    let calls = subject_calls(
-        &file.walked.units.functions,
-        ctx.wording.double_api_prefixes,
-    );
+    let calls = subject_calls(file, ctx);
     let mut keys = ModuleKeys::for_file(file);
     let reached: Vec<ReachedMember> = file
         .walked
@@ -38,34 +36,6 @@ pub(super) fn detect(
         .collect()
 }
 
-/// Call paths in test cases and the callbacks nested inside them.
-fn subject_calls<'a>(units: &'a [FunctionUnit], double_api: &[&str]) -> Vec<&'a str> {
-    let tests: Vec<_> = units
-        .iter()
-        .filter(|unit| unit.review_risks.is_test_case)
-        .map(|unit| unit.start_line..=unit.end_line)
-        .collect();
-    units
-        .iter()
-        .filter(|unit| {
-            tests
-                .iter()
-                .any(|span| span.contains(&unit.start_line) && span.contains(&unit.end_line))
-        })
-        .flat_map(|unit| &unit.performance.calls)
-        .map(|call| call.target.as_str())
-        .filter(|target| {
-            !target
-                .split('.')
-                .any(|segment| is_double_api(segment, double_api))
-        })
-        .collect()
-}
-
-fn is_double_api(segment: &str, prefixes: &[&str]) -> bool {
-    prefixes.iter().any(|prefix| segment.starts_with(prefix))
-}
-
 /// The mock and the subject it replaces, when the strictness level reports it.
 fn verdict<'m>(
     mock: &'m MockTarget,
@@ -80,13 +50,14 @@ fn verdict<'m>(
             let module = keys.specifier(specifier);
             reached
                 .iter()
-                .find(|subject| replaces(mock, &module, subject))
+                .find(|subject| mock.reach.covers(subject.line) && replaces(mock, &module, subject))
                 .map(|subject| subject.binding.clone())
                 .or_else(|| (high && shares_test_name(&module, ctx)).then(|| module.clone()))
         }
         MockHost::Binding(object) => reached
             .iter()
-            .find(|subject| high && subject.binding == *object)
+            .filter(|subject| high && mock.reach.covers(subject.line))
+            .find(|subject| subject.binding == *object)
             .map(|subject| subject.binding.clone()),
     }?;
     Some((mock, subject))
