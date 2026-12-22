@@ -6,7 +6,7 @@ build-backend = "maturin"
 name = "sensez"
 version = "0.6.1"
 description = "Sensez CLI and MCP server for structural maintainability checks"
-requires-python = ">=3.11"
+requires-python = ">=3.8"
 readme = "README.md"
 keywords = ["architecture", "dead-code", "duplication", "code-quality"]
 classifiers = [
@@ -17,7 +17,7 @@ classifiers = [
 [tool.maturin]
 bindings = "bin"
 no-default-features = true
-features = ["mcp", "lang-python"]
+features = ["dist"]
 exclude = [
     "docs/**",
     "evals/**",
