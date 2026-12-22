@@ -5,6 +5,9 @@ reach a pull request. The fastest path is to keep it close to the edit: use it i
 
 ## 1. Install
 
+Both packages read Python, JavaScript, TypeScript and Rust, so pick the one that
+fits your project's tooling.
+
 === "Python"
 
     ```bash

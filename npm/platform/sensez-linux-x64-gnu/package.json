@@ -1,7 +1,7 @@
 {
   "name": "sensez-linux-x64-gnu",
-  "version": "0.6.1",
-  "description": "Sensez native binary for Linux x64 glibc",
+  "version": "0.7.0",
+  "description": "Sensez native binary for Linux x64",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -13,9 +13,6 @@
   ],
   "cpu": [
     "x64"
-  ],
-  "libc": [
-    "glibc"
   ],
   "files": [
     "bin"

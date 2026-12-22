@@ -24,8 +24,23 @@ class CloneClass(TypedDict, total=False):
     action: str
 
 
-class DuplicationReport(TypedDict, total=False):
+class Smell(TypedDict, total=False):
+    kind: str
+    file: str
+    line: int
+    symbol: str
+    message: str
+    action: str
+
+
+class ScanMeta(TypedDict, total=False):
+    analyzed_files: int
+
+
+class ScanReport(TypedDict, total=False):
+    meta: ScanMeta
     duplication: list[CloneClass]
+    smells: list[Smell]
 
 
 @dataclass(frozen=True)
@@ -38,14 +53,35 @@ class Finding:
     file: str
     start_line: int
     end_line: int
+    title: str
     message: str
-    token_length: int
     action: str
     marker: str
 
 
+def flatten_smells(report: ScanReport, workspace: Path) -> list[Finding]:
+    return [_smell_finding(smell, workspace) for smell in report.get("smells", [])]
+
+
+def _smell_finding(smell: Smell, workspace: Path) -> Finding:
+    path = _relative_path(smell.get("file"), workspace)
+    line = int(smell.get("line") or 1)
+    kind = smell["kind"]
+    symbol = smell["symbol"]
+    message = smell["message"]
+    return Finding(
+        file=path,
+        start_line=line,
+        end_line=line,
+        title=f"Sensez {kind}",
+        message=f"{symbol}: {message}" if symbol else message,
+        action=str(smell.get("action") or "advisory"),
+        marker=_marker(kind, [path, str(line), symbol]),
+    )
+
+
 def flatten_duplication(
-    report: DuplicationReport, workspace: Path, changed: Optional[ChangedLines] = None
+    report: ScanReport, workspace: Path, changed: Optional[ChangedLines] = None
 ) -> list[Finding]:
     findings: list[Finding] = []
     for clone_class in report.get("duplication", []):
@@ -64,21 +100,27 @@ def flatten_duplication(
                 tuple(_peer_text(peer, workspace) for peer in occurrences if peer is not occurrence)
             )
             message = _message(token_length, peers)
-            marker = _marker(path, start, end, token_length, peers)
-            findings.append(Finding(path, start, end, message, token_length, action, marker))
+            marker = _marker(
+                "duplication",
+                [path, str(start), str(end), str(token_length), *sorted(peers.values)],
+            )
+            findings.append(
+                Finding(path, start, end, "Sensez duplication", message, action, marker)
+            )
     return findings
 
 
-def should_fail(report: DuplicationReport, fail_on_new: FailureLevel) -> bool:
+def should_fail(report: ScanReport, fail_on_new: FailureLevel) -> bool:
     if fail_on_new is FailureLevel.DISABLED:
         return False
     threshold = ACTION_ORDER[fail_on_new.value]
-    for clone_class in report.get("duplication", []):
-        clone_class = cast(CloneClass, clone_class)
-        action = str(clone_class.get("action") or "advisory")
-        if ACTION_ORDER.get(action, ACTION_ORDER["advisory"]) <= threshold:
-            return True
-    return False
+    actions = [
+        str(finding.get("action") or "advisory")
+        for finding in (*report.get("duplication", []), *report.get("smells", []))
+    ]
+    return any(
+        ACTION_ORDER.get(action, ACTION_ORDER["advisory"]) <= threshold for action in actions
+    )
 
 
 def _relative_path(value: Optional[str], workspace: Path) -> str:
@@ -107,10 +149,9 @@ def _message(token_length: int, peers: PeerTexts) -> str:
     return f"Structural duplication detected ({token_length} tokens).{suffix}"
 
 
-def _marker(path: str, start: int, end: int, token_length: int, peers: PeerTexts) -> str:
-    raw = "|".join([path, str(start), str(end), str(token_length), *sorted(peers.values)])
-    digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
-    return f"<!-- sensez:duplication:{digest} -->"
+def _marker(kind: str, parts: list[str]) -> str:
+    digest = hashlib.sha256("|".join(parts).encode("utf-8")).hexdigest()[:16]
+    return f"<!-- sensez:{kind}:{digest} -->"
 
 
 def _touches_changed(path: str, start: int, end: int, changed: ChangedLines) -> bool:

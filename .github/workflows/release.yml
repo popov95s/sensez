@@ -117,9 +117,9 @@ jobs:
       - name: Run tests
         run: cargo test --all-features
 
-  build-pypi-wheels:
+  build-wheels:
     needs: [guard, verify]
-    if: ${{ needs.guard.outputs.target == 'pypi' || needs.guard.outputs.target == 'release' }}
+    if: ${{ contains(fromJSON('["pypi", "npm", "release"]'), needs.guard.outputs.target) }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -127,8 +127,16 @@ jobs:
         include:
           - os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
+            manylinux: "2_28"
           - os: ubuntu-24.04-arm
             target: aarch64-unknown-linux-gnu
+            manylinux: "2_28"
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-musl
+            manylinux: musllinux_1_2
+          - os: ubuntu-latest
+            target: aarch64-unknown-linux-musl
+            manylinux: musllinux_1_2
           - os: macos-15-intel
             target: x86_64-apple-darwin
           - os: macos-15
@@ -138,22 +146,69 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build Python + MCP wheel
+      - name: Build wheel
         uses: PyO3/maturin-action@v1
         with:
           command: build
           target: ${{ matrix.target }}
-          args: --release --no-default-features --features lang-python,mcp,eyez --out dist/pypi
+          manylinux: ${{ matrix.manylinux }}
+          rust-toolchain: "1.97.0"
+          args: --release --out dist/wheels
 
       - name: Upload wheel artifact
         uses: actions/upload-artifact@v4
         with:
-          name: pypi-wheel-${{ matrix.target }}
-          path: dist/pypi/*.whl
+          name: wheel-${{ matrix.target }}
+          path: dist/wheels/*.whl
           if-no-files-found: error
 
+  build-npm-packages:
+    needs: [guard, build-wheels]
+    if: ${{ needs.guard.outputs.target == 'npm' || needs.guard.outputs.target == 'release' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download wheels
+        uses: actions/download-artifact@v4
+        with:
+          pattern: wheel-*
+          path: dist/wheels
+          merge-multiple: true
+
+      - name: Stage native npm packages
+        run: scripts/stage-npm-packages.sh dist/wheels dist/npm
+
+      - name: Upload native npm packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: npm-packages
+          path: dist/npm
+          if-no-files-found: error
+
+  smoke-linux-install:
+    needs: build-wheels
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+        image: ["python:3.11-slim-bullseye", "python:3.12-alpine"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download wheels
+        uses: actions/download-artifact@v4
+        with:
+          pattern: wheel-*
+          path: dist/wheels
+          merge-multiple: true
+
+      - name: Install the wheel and scan every language
+        run: scripts/smoke-linux-install.sh ${{ matrix.image }} dist/wheels
+
   publish-pypi:
-    needs: [guard, verify, build-pypi-wheels]
+    needs: [guard, smoke-linux-install]
     if: ${{ needs.guard.outputs.target == 'pypi' || needs.guard.outputs.target == 'release' }}
     runs-on: ubuntu-latest
     environment:
@@ -165,7 +220,7 @@ jobs:
       - name: Download wheels
         uses: actions/download-artifact@v4
         with:
-          pattern: pypi-wheel-*
+          pattern: wheel-*
           path: dist/pypi
           merge-multiple: true
 
@@ -199,11 +254,11 @@ jobs:
               path.write_text(text)
           PY
 
-      - name: Build Python + MCP + eyez wheel
+      - name: Build wheel
         uses: PyO3/maturin-action@v1
         with:
           command: build
-          args: --release --no-default-features --features lang-python,mcp,eyez --out dist/testpypi
+          args: --release --out dist/testpypi
 
       - name: Upload wheel artifact
         uses: actions/upload-artifact@v4
@@ -235,68 +290,8 @@ jobs:
           packages-dir: dist/testpypi
           repository-url: https://test.pypi.org/legacy/
 
-  build-npm-packages:
-    needs: [guard, verify]
-    if: ${{ needs.guard.outputs.target == 'npm' || needs.guard.outputs.target == 'release' }}
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            package: sensez-linux-x64-gnu
-            binary: sensez
-          - os: ubuntu-24.04-arm
-            package: sensez-linux-arm64-gnu
-            binary: sensez
-          - os: macos-15-intel
-            package: sensez-darwin-x64
-            binary: sensez
-          - os: macos-15
-            package: sensez-darwin-arm64
-            binary: sensez
-          # - os: windows-latest
-          #   package: sensez-win32-x64-msvc
-          #   binary: sensez.exe
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Rust
-        uses: dtolnay/rust-toolchain@1.97.0
-        with:
-          components: rustfmt, clippy
-
-      - name: Cache cargo artifacts
-        uses: Swatinem/rust-cache@v2
-
-      - name: Build JS/TS + MCP release binary
-        run: cargo build --release --no-default-features --features lang-typescript,mcp,eyez
-
-      - name: Stage native npm package
-        shell: bash
-        run: |
-          pkg="dist/npm/${{ matrix.package }}"
-          mkdir -p "$pkg/bin"
-          binary="target/release/sensez"
-          if [ "${{ runner.os }}" = "Windows" ]; then
-            binary="target/release/sensez.exe"
-          fi
-          cp "npm/platform/${{ matrix.package }}/package.json" "$pkg/package.json"
-          cp LICENSE "$pkg/LICENSE"
-          cp "$binary" "$pkg/bin/${{ matrix.binary }}"
-          if [ "${{ runner.os }}" != "Windows" ]; then
-            chmod 755 "$pkg/bin/${{ matrix.binary }}"
-          fi
-
-      - name: Upload native npm package
-        uses: actions/upload-artifact@v4
-        with:
-          name: npm-package-${{ matrix.package }}
-          path: dist/npm
-          if-no-files-found: error
-
   publish-npm:
-    needs: [guard, verify, build-npm-packages]
+    needs: [guard, smoke-linux-install, build-npm-packages]
     if: ${{ needs.guard.outputs.target == 'npm' || needs.guard.outputs.target == 'release' }}
     runs-on: ubuntu-latest
     environment:
@@ -319,9 +314,8 @@ jobs:
       - name: Download native packages
         uses: actions/download-artifact@v4
         with:
-          pattern: npm-package-*
+          name: npm-packages
           path: dist/npm-packages
-          merge-multiple: true
 
       - name: Publish native packages
         shell: bash
@@ -337,6 +331,34 @@ jobs:
       - name: Publish wrapper package
         working-directory: npm
         run: npm publish --provenance --access public
+
+  publish-github-release:
+    needs: [guard, publish-pypi, publish-npm]
+    if: ${{ needs.guard.outputs.target == 'release' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: v${{ needs.guard.outputs.release_version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: Publish the prerelease page
+        if: ${{ contains(env.TAG, '-') }}
+        run: gh release create "$TAG" --verify-tag --generate-notes --prerelease
+
+      - name: Publish the release page
+        if: ${{ !contains(env.TAG, '-') }}
+        run: gh release create "$TAG" --verify-tag --generate-notes
+
+      - name: Move the action's v1 tag to this release
+        if: ${{ !contains(env.TAG, '-') }}
+        run: |
+          git tag --force v1
+          git push --force origin refs/tags/v1
 
   publish-docs:
     needs:

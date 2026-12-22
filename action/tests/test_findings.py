@@ -2,7 +2,7 @@ import unittest
 from pathlib import Path
 
 from sensez_action.config import FailureLevel
-from sensez_action.findings import flatten_duplication, should_fail
+from sensez_action.findings import flatten_duplication, flatten_smells, should_fail
 
 
 class FindingTests(unittest.TestCase):
@@ -51,3 +51,24 @@ class FindingTests(unittest.TestCase):
         self.assertTrue(should_fail(report, FailureLevel.WARNING))
         self.assertTrue(should_fail(report, FailureLevel.INFO))
         self.assertFalse(should_fail(report, FailureLevel.MUST_FIX))
+
+    def test_smell_becomes_a_finding_on_its_line(self) -> None:
+        smell = {
+            "kind": "nested_ternary",
+            "file": "/repo/src/a.ts",
+            "line": 7,
+            "symbol": "price",
+            "message": "ternary inside a ternary",
+            "action": "warning",
+        }
+
+        [finding] = flatten_smells({"smells": [smell]}, Path("/repo"))
+
+        self.assertEqual((finding.file, finding.start_line), ("src/a.ts", 7))
+        self.assertEqual(finding.title, "Sensez nested_ternary")
+        self.assertEqual(finding.message, "price: ternary inside a ternary")
+
+    def test_failure_level_counts_smells(self) -> None:
+        report = {"duplication": [], "smells": [{"action": "must_fix"}]}
+
+        self.assertTrue(should_fail(report, FailureLevel.MUST_FIX))

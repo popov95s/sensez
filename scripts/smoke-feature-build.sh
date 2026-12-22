@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
 #
 # Build sensez with one feature set and scan a tiny project in every language.
-# The npm and PyPI packages ship builds with only some languages compiled in;
-# a scan must succeed, and must not touch a missing language profile.
+# A scan must succeed, and must not touch a missing language profile.
 #
-# Usage: scripts/smoke-feature-build.sh lang-typescript,mcp,eyez
+# Usage: scripts/smoke-feature-build.sh lang-rust,mcp
 
 set -euo pipefail
 

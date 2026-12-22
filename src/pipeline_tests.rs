@@ -189,6 +189,7 @@ fn parse_failures_surface_concrete_scan_issues() {
     fs::create_dir_all(&dir).unwrap();
     let deep = format!("x = {}1{}", "(".repeat(100_000), ")".repeat(100_000));
     fs::write(dir.join("too_deep.py"), deep).unwrap();
+    fs::write(dir.join("app.py"), "x = 1\n").unwrap();
 
     let (report, _) = analyze_path(&dir, None).unwrap();
     assert_eq!(report.meta.files_skipped, 1);

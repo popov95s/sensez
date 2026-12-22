@@ -14,6 +14,8 @@ use std::sync::OnceLock;
 
 #[path = "pipeline_child.rs"]
 mod child;
+#[path = "pipeline_nothing_analyzed.rs"]
+mod nothing_analyzed;
 #[path = "pipeline_session.rs"]
 mod session;
 pub(crate) use child::{isolate_service_scans, write_service_scan};
@@ -172,6 +174,7 @@ fn analyze_keeping_config(
     }
     let mut report = noze::run_with_root(&parsed.files, &graph, &config, Some(path));
     report.meta.issues.extend(config_issues);
+    nothing_analyzed::note(path, &discovery, &mut report);
     report.meta.issues.extend(discovery.issues);
     report.meta.issues.extend(parsed.issues);
     drop_in_background(parsed.files);

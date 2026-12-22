@@ -217,6 +217,9 @@ fn usage_report(args: &Value) -> ToolResult {
 }
 
 #[cfg(test)]
+#[path = "handlers_empty_scan_tests.rs"]
+mod empty_scan_tests;
+#[cfg(test)]
 #[path = "handlers_tests.rs"]
 mod tests;
 #[cfg(test)]

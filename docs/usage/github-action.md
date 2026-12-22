@@ -60,12 +60,12 @@ jobs:
 | `version` | `latest` | Sensez PyPI version to run. |
 | `threshold` | | Optional duplication token threshold. |
 | `with-comments` | `false` | Add inline PR review comments. |
-| `fail-on-new` | | Fail when duplication meets this action level. |
+| `fail-on-new` | | Fail when a finding meets this action level. |
 | `level` | `warning` | Annotation level: `notice`, `warning`, or `error`. |
 
 ## Notes
 
 - `pull-requests: write` is only needed when `with-comments: true`.
-- The action is currently duplication-focused, so it is best used as the PR
-  wrapper around the `noze` workflow rather than as the full docs surface for
-  every pillar.
+- The action reports duplication and code smells. Run `sensez noze` for cycles,
+  boundaries and dead code.
+- The job fails when `path` holds no source file Sensez can read.

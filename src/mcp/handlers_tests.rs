@@ -110,6 +110,7 @@ fn scan_tool_omits_scan_diagnostics() {
     let dir = tmp.path().to_path_buf();
     let deep = format!("x = {}1{}", "(".repeat(100_000), ")".repeat(100_000));
     std::fs::write(dir.join("too_deep.py"), deep).unwrap();
+    std::fs::write(dir.join("app.py"), "x = 1\n").unwrap();
     let path = dir.to_string_lossy().into_owned();
 
     let req = json!({"jsonrpc": "2.0", "id": 10, "method": "tools/call", "params": {

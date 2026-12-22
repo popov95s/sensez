@@ -227,6 +227,9 @@ fn render_report(report: &crate::report::AnalysisReport, options: &ScanOptions) 
     if options.json {
         return crate::reporter::to_json(report, crate::reporter::ScanDiagnostics::from_env());
     }
+    if report.meta.analyzed_files == 0 {
+        return Ok("sensez read no source files, so there is nothing to report.".to_string());
+    }
     let glossary = if options.explain {
         Glossary::Shown
     } else {

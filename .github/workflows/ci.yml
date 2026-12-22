@@ -22,7 +22,8 @@ on:
       - 'regression/**'
       - 'deny.toml'
       - 'justfile'
-      - 'action/README.md'
+      - 'action/**'
+      - 'scripts/**'
       - '.github/workflows/ci.yml'
   pull_request:
     paths:
@@ -41,7 +42,8 @@ on:
       - 'regression/**'
       - 'deny.toml'
       - 'justfile'
-      - 'action/README.md'
+      - 'action/**'
+      - 'scripts/**'
       - '.github/workflows/ci.yml'
 
 permissions:
@@ -58,10 +60,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The feature sets the npm and PyPI packages ship; see release.yml.
         features:
-          - lang-typescript,mcp,eyez
-          - lang-python,mcp,eyez
+          - dist
           - lang-rust,mcp
 
     steps:
@@ -167,6 +167,10 @@ jobs:
         run: |
           git diff --unified=0 "${{ github.event.pull_request.base.sha }}" HEAD > "$RUNNER_TEMP/sensez-pr.diff"
           cargo run -- noze . --diff-from "$RUNNER_TEMP/sensez-pr.diff" --fail-on-new must_fix
+
+      - name: Test the GitHub Action
+        run: uv run python -m unittest discover -s tests
+        working-directory: action
 
       - name: Generate docs reference
         run: uv run --no-project docs/generate.py
