@@ -19,7 +19,7 @@ def annotate(findings: list[Finding], level: AnnotationLevel) -> None:
             "file": finding.file,
             "line": str(finding.start_line),
             "endLine": str(finding.end_line),
-            "title": "Sensez duplication",
+            "title": finding.title,
         }
         print(f"::{level.value} {_props(props)}::{_escape_message(finding.message)}")
 

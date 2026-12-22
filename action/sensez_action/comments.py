@@ -93,11 +93,11 @@ def _comment_body(finding: Finding) -> str:
     return "\n".join(
         [
             finding.marker,
-            "Sensez found duplicated structure here.",
+            f"**{finding.title}**",
             "",
             finding.message,
             "",
-            "Resolve the duplication before merging, or adjust the Sensez "
-            "threshold if this is intentional.",
+            "Fix this before merging, or adjust the rule in `sensez.toml` "
+            "if it is intentional.",
         ]
     )

@@ -8,7 +8,7 @@ from typing import Optional
 from .config import Config
 from .context import pull_request_from_event
 from .diff import ChangedLines, changed_lines_from_git_diff
-from .findings import DuplicationReport
+from .findings import ScanReport
 
 
 class SensezError(Exception):
@@ -17,7 +17,7 @@ class SensezError(Exception):
 
 @dataclass(frozen=True)
 class ScanResult:
-    report: DuplicationReport
+    report: ScanReport
     changed_lines: Optional[ChangedLines]
 
 
@@ -31,6 +31,7 @@ def run_sensez(config: Config) -> ScanResult:
         "noze",
         str(config.path),
         "--duplicates",
+        "--smells",
         "--json",
         "--all",
     ]
@@ -56,6 +57,8 @@ def run_sensez(config: Config) -> ScanResult:
         report = json.loads(completed.stdout)
     except json.JSONDecodeError as error:
         raise SensezError(f"sensez returned invalid JSON: {error}") from error
+    if report["meta"]["analyzed_files"] == 0:
+        raise SensezError(f"sensez found no source files to analyze under {config.path}")
     changed = changed_lines_from_git_diff(diff_text) if diff_text is not None else None
     return ScanResult(report=report, changed_lines=changed)
 
