@@ -28,6 +28,7 @@ mod mock_targets;
 mod namespaces;
 mod nesting;
 pub(crate) mod obsession;
+mod own_container;
 mod params;
 pub(crate) mod performance;
 pub(crate) mod programs;

@@ -29,6 +29,7 @@ pub(crate) const WORDING: SmellWording = SmellWording {
         "loader", "action", "handler", "main", "default", "setup", "render",
     ],
     double_api_prefixes: &["mock"],
+    assertion_prefixes: &["expect", "assert"],
     test_file_prefix: "",
     test_file_suffix: "",
     markup_names: &["tag", "tagName", "local", "localName", "nodeName"],

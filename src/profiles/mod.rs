@@ -24,6 +24,7 @@ pub(crate) mod magic_number;
 pub(crate) mod node_names;
 pub(crate) mod node_query;
 #[cfg(any(feature = "lang-javascript", feature = "lang-rust"))]
+pub(crate) mod own_container;
 pub(crate) mod pathroot;
 pub mod registry;
 pub(crate) mod runner_config;

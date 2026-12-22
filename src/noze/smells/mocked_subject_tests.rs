@@ -194,3 +194,81 @@ it("stubs", async () => {
 "#;
     assert_eq!(ts(source), Vec::<usize>::new());
 }
+
+#[test]
+fn patch_in_one_test_does_not_cover_calls_in_another() {
+    let source = r#"from unittest import mock
+from shop import pricing
+
+def test_rate():
+    assert pricing.rate() == 1
+
+@mock.patch("shop.pricing.rate", return_value=2)
+def test_decorated(rate):
+    assert pricing.quote(2) == 4
+
+def test_with_block():
+    with mock.patch("shop.pricing.rate", return_value=2):
+        assert pricing.quote(2) == 4
+    assert pricing.rate() == 1
+
+def test_monkeypatched(monkeypatch):
+    monkeypatch.setattr("shop.pricing.rate", lambda: 2)
+    assert pricing.quote(2) == 4
+"#;
+    assert_eq!(py(source), Vec::<usize>::new());
+}
+
+#[test]
+fn patch_covers_the_calls_where_it_is_active() {
+    let source = r#"from unittest import mock
+from shop import pricing
+
+def test_with_block():
+    with mock.patch("shop.pricing.quote", return_value=2) as quote:
+        assert pricing.quote(2) == 2
+
+@mock.patch("shop.pricing.rate")
+class RateTests:
+    def test_rate(self, rate):
+        assert pricing.rate()
+
+class RoundTests:
+    def setUp(self):
+        mock.patch("shop.pricing.round_up").start()
+
+    def test_round(self):
+        assert pricing.round_up(1)
+"#;
+    assert_eq!(py(source), vec![5, 8, 15]);
+}
+
+#[test]
+fn double_passed_into_a_real_function_is_quiet() {
+    let typescript = r#"import { expect, it, vi } from "vitest";
+import { now } from "./clock";
+import { greet } from "./greet";
+vi.mock("./clock");
+it("greets", () => { expect(greet(now())).toBe("Good morning"); });
+"#;
+    assert_eq!(ts(typescript), Vec::<usize>::new());
+    let python = r#"from unittest.mock import patch
+from shop.clock import now
+from shop.greet import greet
+
+@patch("shop.clock.now", return_value=9)
+def test_greet(mocked):
+    assert greet(now()) == "Good morning"
+"#;
+    assert_eq!(py(python), Vec::<usize>::new());
+}
+
+#[test]
+fn double_passed_into_an_imported_assertion_fires() {
+    let source = r#"import { expect, it, vi } from "vitest";
+import { quote } from "./pricing";
+vi.mock("./pricing");
+it("quotes", async () => { expect(await quote(2)).toBe(42); });
+"#;
+    assert_eq!(ts(source), vec![3]);
+}

@@ -28,7 +28,7 @@
       "smells/literal_membership": 4,
       "smells/loose_typing": 122,
       "smells/magic_string_default": 4,
-      "smells/mutated_parameter": 17,
+      "smells/mutated_parameter": 4,
       "smells/n_plus_one_call": 1,
       "smells/name_promise_mismatch": 1,
       "smells/nested_loop": 6,
@@ -55,8 +55,8 @@
   "by_branch": [
     {
       "findings_change": 0,
-      "findings_first_scan": 201,
-      "findings_last_scan": 201,
+      "findings_first_scan": 188,
+      "findings_last_scan": 188,
       "gate_blocks": 0,
       "reintroduced": 0,
       "resolved": 0,
@@ -67,8 +67,8 @@
     },
     {
       "findings_change": 0,
-      "findings_first_scan": 201,
-      "findings_last_scan": 201,
+      "findings_first_scan": 188,
+      "findings_last_scan": 188,
       "gate_blocks": 1,
       "reintroduced": 1,
       "resolved": 1,
@@ -79,8 +79,8 @@
     },
     {
       "findings_change": null,
-      "findings_first_scan": 201,
-      "findings_last_scan": 201,
+      "findings_first_scan": 188,
+      "findings_last_scan": 188,
       "gate_blocks": 0,
       "reintroduced": 0,
       "resolved": 0,

@@ -2,8 +2,10 @@
 
 use super::fallback_sink::fallback_sink;
 use super::membership;
+use super::own_container::OWN_CONTAINER;
 use crate::profiles::fallback_guard::{fallback_branch, GuardSyntax};
 use crate::profiles::node_names::NodeNames;
+use crate::profiles::own_container::is_own_container;
 use crate::profiles::walk::{self, MutationTarget};
 use crate::spine::ir::{FunctionUnit, SchemaCall};
 use tree_sitter::Node;
@@ -276,18 +278,23 @@ fn record_mutating_call(unit: &mut FunctionUnit, node: Node, src: &[u8]) {
 
 /// Record a subscript-assign or `del` target.
 fn record_subscript_target(unit: &mut FunctionUnit, node: Node, src: &[u8]) {
-    if node.kind_name() == "subscript" {
-        record_root(unit, node, src);
+    if node.kind_name() != "subscript" {
+        return;
+    }
+    if let Some(container) = node.field("value") {
+        record_root(unit, container, src);
     }
 }
 
-/// Resolve `node` to its root identifier and record it as a direct or attribute-deep mutation.
-fn record_root(unit: &mut FunctionUnit, node: Node, src: &[u8]) {
-    walk::record_mutation_root(unit, node, src, target_root);
+/// Record a write into `container` under its root identifier, unless the function owns it.
+fn record_root(unit: &mut FunctionUnit, container: Node, src: &[u8]) {
+    if !is_own_container(unit, container, src, &OWN_CONTAINER) {
+        walk::record_mutation_root(unit, container, src, target_root);
+    }
 }
 
 /// Root of a subscript/attribute chain: `d["a"]` → `Direct(d)`, `self.cache` → `ViaAttribute(self)`.
-fn target_root(node: Node, src: &[u8]) -> Option<MutationTarget> {
+pub(super) fn target_root(node: Node, src: &[u8]) -> Option<MutationTarget> {
     match node.kind_name() {
         "identifier" => node
             .utf8_text(src)

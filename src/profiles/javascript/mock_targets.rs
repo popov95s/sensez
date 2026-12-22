@@ -1,7 +1,7 @@
 //! Module doubles installed with `vi.mock` / `jest.mock`.
 
 use crate::profiles::node_names::NodeNames;
-use crate::spine::ir::{MockFidelity, MockHost, MockScope, MockTarget};
+use crate::spine::ir::{MockFidelity, MockHost, MockReach, MockScope, MockTarget};
 use tree_sitter::Node;
 
 const MODULE_MOCKS: &[&str] = &["vi.mock", "vi.doMock", "jest.mock", "jest.doMock"];
@@ -37,6 +37,7 @@ pub(super) fn record(call: Node, src: &[u8], out: &mut Vec<MockTarget>) {
         } else {
             MockFidelity::Replaces
         },
+        reach: MockReach::File,
     });
 }
 

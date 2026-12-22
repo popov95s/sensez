@@ -214,7 +214,7 @@
       "literal_membership": 4,
       "loose_typing": 122,
       "magic_string_default": 4,
-      "mutated_parameter": 17,
+      "mutated_parameter": 4,
       "n_plus_one_call": 1,
       "name_promise_mismatch": 1,
       "nested_loop": 6,
@@ -228,7 +228,7 @@
       "generated": 0,
       "tests": 58
     },
-    "smells_total": 190,
+    "smells_total": 177,
     "source_lines": 18315
   },
   "smells": [
@@ -480,19 +480,6 @@
       "action": "warning",
       "file": "<flask>/src/flask/app.py",
       "kind": "mutated_parameter",
-      "line": 1213,
-      "lines": [
-        1213
-      ],
-      "message": "mutates input parameter(s) [values] \u2014 caller-visible side effect; return a new value instead",
-      "metric": 1,
-      "symbol": "url_for",
-      "threshold": 0
-    },
-    {
-      "action": "warning",
-      "file": "<flask>/src/flask/app.py",
-      "kind": "mutated_parameter",
       "line": 616,
       "lines": [
         616,
@@ -501,21 +488,6 @@
       "message": "mutates input parameter(s) [context] \u2014 caller-visible side effect; return a new value instead",
       "metric": 1,
       "symbol": "update_template_context",
-      "threshold": 0
-    },
-    {
-      "action": "warning",
-      "file": "<flask>/src/flask/app.py",
-      "kind": "mutated_parameter",
-      "line": 739,
-      "lines": [
-        739,
-        740,
-        741
-      ],
-      "message": "mutates input parameter(s) [options] \u2014 caller-visible side effect; return a new value instead",
-      "metric": 1,
-      "symbol": "run",
       "threshold": 0
     },
     {
@@ -556,6 +528,19 @@
       "message": "1 fallback string sentinel(s) (first: `\"\"` passed to `append` at line 1081) \u2014 hidden sentinel values like `or \"\"`; prefer a tighter contract with an optional string value or a dedicated default",
       "metric": 1,
       "symbol": "routes_command",
+      "threshold": 0
+    },
+    {
+      "action": "warning",
+      "file": "<flask>/src/flask/cli.py",
+      "kind": "mutated_parameter",
+      "line": 585,
+      "lines": [
+        585
+      ],
+      "message": "mutates input parameter(s) [extra] \u2014 caller-visible side effect; return a new value instead",
+      "metric": 1,
+      "symbol": "__init__",
       "threshold": 0
     },
     {
@@ -625,6 +610,19 @@
       "message": "1 fallback string sentinel(s) (first: `\"\"` stored in `self.name_prefix` at line 80) \u2014 hidden sentinel values like `or \"\"`; prefer a tighter contract with an optional string value or a dedicated default",
       "metric": 1,
       "symbol": "__init__",
+      "threshold": 0
+    },
+    {
+      "action": "warning",
+      "file": "<flask>/src/flask/sansio/blueprints.py",
+      "kind": "mutated_parameter",
+      "line": 386,
+      "lines": [
+        386
+      ],
+      "message": "mutates input parameter(s) [parent_dict] \u2014 caller-visible side effect; return a new value instead",
+      "metric": 1,
+      "symbol": "extend",
       "threshold": 0
     },
     {

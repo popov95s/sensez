@@ -116,7 +116,23 @@ fn call_fact(lineage: Lineage, src: &[u8]) -> Option<CallFact> {
     call.awaited = lineage
         .parent(node)
         .is_some_and(|parent| parent.kind_name() == "await_expression");
+    call.argument_of = consuming_call(lineage);
     Some(call)
+}
+
+/// Start byte of the call that takes the node's value as an argument.
+fn consuming_call(lineage: Lineage) -> Option<usize> {
+    lineage
+        .ancestors(lineage.node())
+        .find(|parent| {
+            !matches!(
+                parent.kind_name(),
+                "await_expression" | "as_expression" | "non_null_expression"
+            )
+        })
+        .filter(|parent| parent.kind_name() == "arguments")
+        .and_then(|arguments| lineage.parent(arguments))
+        .map(|call| call.start_byte())
 }
 
 /// Names a loop body declares, and which of them hold call results.

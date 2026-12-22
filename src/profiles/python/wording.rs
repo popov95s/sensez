@@ -15,6 +15,7 @@ pub(crate) const WORDING: SmellWording = SmellWording {
         "re-raise it (`raise ... from error`) or return a typed failure the caller must handle",
     framework_names: &["main", "handler", "setup"],
     double_api_prefixes: &["mock", "assert_"],
+    assertion_prefixes: &["assert"],
     test_file_prefix: "test_",
     test_file_suffix: "_test",
     markup_names: &["tag", "tag_name", "local", "local_name", "node_name"],
