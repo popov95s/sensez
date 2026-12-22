@@ -98,6 +98,23 @@ fn skipped_analyzer_fails_only_gated_runs() {
 }
 
 #[test]
+fn gate_fails_when_no_source_file_was_read() {
+    let tmp = tempfile::tempdir().unwrap();
+    std::fs::write(tmp.path().join("main.go"), "package main\n").unwrap();
+    let gated = spec::ScanOptions {
+        fail_on: Some(FailOnNewLevel::Info),
+        ..scan_options()
+    };
+
+    let error = run_scan(tmp.path(), &gated).unwrap_err().to_string();
+    assert!(error.contains("no files analyzed"), "{error}");
+    assert_eq!(
+        run_scan(tmp.path(), &scan_options()).unwrap(),
+        ExitCode::SUCCESS
+    );
+}
+
+#[test]
 fn fail_on_new_sees_a_finding_in_a_non_ascii_file() {
     let Some(repo) = crate::test_support::GitTestRepo::importing("ümlaut.py", "x") else {
         return;

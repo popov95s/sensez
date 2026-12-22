@@ -37,6 +37,15 @@ fn for_path(path: &Path) -> Option<&'static dyn LanguageProfile> {
         .and_then(for_extension)
 }
 
+/// File extensions the compiled-in languages read.
+pub fn supported_extensions() -> Vec<&'static str> {
+    PROFILES
+        .iter()
+        .flat_map(|p| ParseProfile::info(*p).extensions)
+        .copied()
+        .collect()
+}
+
 pub fn parse_for_path(path: &Path) -> Option<&'static dyn ParseProfile> {
     for_path(path).map(|profile| profile as &dyn ParseProfile)
 }

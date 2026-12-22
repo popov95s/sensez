@@ -37,6 +37,7 @@ fn fail_on_new_without_value_defaults_to_must_fix() {
 #[test]
 fn fail_on_uses_full_scan_without_a_git_worktree() {
     let tmp = tempfile::tempdir().unwrap();
+    std::fs::write(tmp.path().join("app.py"), "x = 1\n").unwrap();
     let options = spec::ScanOptions {
         fail_on: Some(FailOnNewLevel::MustFix),
         ..scan_options()
