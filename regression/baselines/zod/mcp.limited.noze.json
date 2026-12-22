@@ -680,7 +680,7 @@
       "cycles": 2,
       "dead_code": 1,
       "duplication": 27,
-      "smells": 573
+      "smells": 576
     },
     "truncated": true
   },

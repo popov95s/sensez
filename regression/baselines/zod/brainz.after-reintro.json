@@ -30,6 +30,7 @@
       "smells/nested_loop": 26,
       "smells/nested_ternary": 8,
       "smells/repeated_iteration": 1,
+      "smells/repeated_kind_dispatch": 3,
       "smells/shotgun_surgery_hazard": 3,
       "smells/sibling_helper_redefinition": 94,
       "smells/swallowed_error_sentinel": 1,
@@ -54,8 +55,8 @@
   "by_branch": [
     {
       "findings_change": 1,
-      "findings_first_scan": 603,
-      "findings_last_scan": 604,
+      "findings_first_scan": 606,
+      "findings_last_scan": 607,
       "gate_blocks": 1,
       "reintroduced": 1,
       "resolved": 1,

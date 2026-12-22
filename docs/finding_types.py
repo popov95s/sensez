@@ -53,6 +53,7 @@ class SmellTerm(StrEnum):
     REDUNDANT_WRAPPER_CHAIN = "redundant_wrapper_chain"
     REFUSED_BEQUEST = "refused_bequest"
     REPEATED_ITERATION = "repeated_iteration"
+    REPEATED_KIND_DISPATCH = "repeated_kind_dispatch"
     SHOTGUN_SURGERY_HAZARD = "shotgun_surgery_hazard"
     SIBLING_HELPER_REDEFINITION = "sibling_helper_redefinition"
     SORT_IN_LOOP = "sort_in_loop"

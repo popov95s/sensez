@@ -3134,6 +3134,157 @@ action = "warning"
 </table>
 </details>
 
+### Repeated Kind Dispatch (`repeated_kind_dispatch`)
+
+**What it is**
+
+Three or more functions compare the same value with the same kinds (`kind == "card"`, `switch (kind)`) — a new kind means finding and editing every one of them; keep each kind's behaviour together and pick it once.
+
+**Why it's bad**
+
+Adding a kind means finding and editing every function that tells the kinds apart, and often nothing fails when one is missed.
+
+**Example**
+
+=== "Python"
+
+    **Problem**
+
+    ```python
+    def fee(kind: str) -> str:
+        if kind == "card":
+            return "2%"
+        if kind == "paypal":
+            return "3%"
+        raise ValueError(kind)
+
+
+    def label(kind: str) -> str:
+        if kind == "card":
+            return "Card"
+        if kind == "paypal":
+            return "PayPal"
+        raise ValueError(kind)
+
+
+    def icon(kind: str) -> str:
+        if kind == "card":
+            return "card.svg"
+        if kind == "paypal":
+            return "paypal.svg"
+        raise ValueError(kind)
+    ```
+
+    <details class="sensez-proposed-fix" markdown="1">
+    <summary>Proposed fix</summary>
+
+    Give each kind one object that holds its values and behaviour, and choose it in one function.
+
+    ```python
+    from dataclasses import dataclass
+
+
+    @dataclass(frozen=True)
+    class PaymentMethod:
+        fee: str
+        label: str
+        icon: str
+
+
+    CARD = PaymentMethod(fee="2%", label="Card", icon="card.svg")
+    PAYPAL = PaymentMethod(fee="3%", label="PayPal", icon="paypal.svg")
+
+
+    def payment_method(kind: str) -> PaymentMethod:
+        if kind == "card":
+            return CARD
+        if kind == "paypal":
+            return PAYPAL
+        raise ValueError(kind)
+    ```
+    </details>
+
+=== "JS / TS"
+
+    **Problem**
+
+    ```ts
+    type PaymentKind = "card" | "paypal";
+
+    export function fee(kind: PaymentKind): string {
+      switch (kind) {
+        case "card":
+          return "2%";
+        case "paypal":
+          return "3%";
+      }
+    }
+
+    export function label(kind: PaymentKind): string {
+      switch (kind) {
+        case "card":
+          return "Card";
+        case "paypal":
+          return "PayPal";
+      }
+    }
+
+    export function icon(kind: PaymentKind): string {
+      switch (kind) {
+        case "card":
+          return "card.svg";
+        case "paypal":
+          return "paypal.svg";
+      }
+    }
+    ```
+
+    <details class="sensez-proposed-fix" markdown="1">
+    <summary>Proposed fix</summary>
+
+    Give each kind one object that holds its values and behaviour, and choose it in one function.
+
+    ```ts
+    type PaymentKind = "card" | "paypal";
+
+    const card = { fee: "2%", label: "Card", icon: "card.svg" };
+    const paypal = { fee: "3%", label: "PayPal", icon: "paypal.svg" };
+
+    export function paymentMethod(kind: PaymentKind) {
+      switch (kind) {
+        case "card":
+          return card;
+        case "paypal":
+          return paypal;
+      }
+    }
+    ```
+    </details>
+
+**Tune It**
+
+Replace `<lang>` with `python`, `javascript`, `typescript`, or `rust`.
+
+```toml
+[smells.<lang>.rules.repeated_kind_dispatch]
+enabled = true
+action = "warning"
+min_places = 3 # functions checking the same kinds before flagging
+```
+
+<details class="sensez-proposed-fix" markdown="1">
+<summary>Default enabled state</summary>
+
+<table>
+<thead><tr><th>Language</th><th>Enabled by default</th></tr></thead>
+<tbody>
+<tr><td>Python</td><td>Yes</td></tr>
+<tr><td>JS / TS</td><td>Yes</td></tr>
+<tr><td>Rust</td><td>Yes</td></tr>
+</tbody>
+</table>
+</details>
+
 ### Shotgun Surgery Hazard (`shotgun_surgery_hazard`)
 
 **What it is**

@@ -50,6 +50,7 @@ GROUPS: tuple[FindingGroup, ...] = (
             SmellTerm.INAPPROPRIATE_INTIMACY,
             SmellTerm.MESSAGE_CHAIN,
             SmellTerm.REFUSED_BEQUEST,
+            SmellTerm.REPEATED_KIND_DISPATCH,
             SmellTerm.SHOTGUN_SURGERY_HAZARD,
             SmellTerm.SIBLING_HELPER_REDEFINITION,
         ),

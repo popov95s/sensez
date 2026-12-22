@@ -57,6 +57,7 @@ KNOB_COMMENTS = {
     "min_function_lines": "shorter functions are flagged only for commented-out code",
     "min_lexemes": "lexeme codes a helper body needs before it is compared",
     "min_keys": "string keys on one object before implicit-schema risk",
+    "min_places": "functions checking the same kinds before flagging",
     "min_lines": "module lines required for a god module (or min_units)",
     "min_occurrences": "functions sharing the clump before flagging",
     "min_similarity": "percent of matching body lexemes required between copies",

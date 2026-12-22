@@ -16,6 +16,7 @@ pub(crate) mod generated;
 pub(crate) mod grammar;
 pub(crate) mod imports;
 mod iteration;
+mod kind_checks;
 pub(crate) mod lexeme;
 mod local_functions;
 pub(crate) mod loops;

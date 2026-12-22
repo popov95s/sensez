@@ -123,6 +123,11 @@ pub(super) const RULE_KNOBS: &[(SmellKind, &str, Knob)] = &[
         Integer(|s| &mut s.data_clump_min_occurrences),
     ),
     (
+        K::RepeatedKindDispatch,
+        "min_places",
+        Integer(|s| &mut s.repeated_kind_min_places),
+    ),
+    (
         K::SiblingHelperRedefinition,
         "min_similarity",
         Integer(|s| &mut s.sibling_helper_min_similarity),

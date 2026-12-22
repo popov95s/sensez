@@ -6,6 +6,7 @@ pub(crate) mod comment_syntax;
 mod control_shapes;
 pub(crate) mod deadcode;
 pub(crate) mod imports;
+mod kind_checks;
 pub(crate) mod lexeme;
 mod loops;
 mod manifest;

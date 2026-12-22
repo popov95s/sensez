@@ -109,7 +109,7 @@ fn record_ternary_fallback(unit: &mut FunctionUnit, node: Node, src: &[u8]) {
     );
 }
 
-fn string_literal_text(node: Node, src: &[u8]) -> Option<String> {
+pub(super) fn string_literal_text(node: Node, src: &[u8]) -> Option<String> {
     match node.kind_name() {
         "parenthesized_expression" => node
             .named_child(0)

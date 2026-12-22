@@ -9,11 +9,25 @@ pub(super) fn is_markup_operand(operand: &str, markup_names: &[&str]) -> bool {
     markup_names.contains(&last)
 }
 
+/// The literal belongs to a published vocabulary, not to kinds the project defines.
+pub(super) fn is_outside_kind(literal: &str) -> bool {
+    HTTP_METHODS.contains(&literal)
+        || is_formatted(literal)
+        || literal.chars().all(|c| !c.is_alphanumeric())
+}
+
+const HTTP_METHODS: &[&str] = &[
+    "GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "TRACE", "CONNECT",
+];
+
 fn is_external(literal: &str) -> bool {
-    is_punctuation(literal)
-        || is_extension(literal)
+    is_punctuation(literal) || is_formatted(literal) || is_constant_code(literal)
+}
+
+/// `.png`, `text/html`, `2xx`.
+fn is_formatted(literal: &str) -> bool {
+    is_extension(literal)
         || literal.contains('/')
-        || is_constant_code(literal)
         || literal.starts_with(|c: char| c.is_ascii_digit())
 }
 
