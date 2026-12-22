@@ -122,6 +122,9 @@ impl FunctionFacts {
         let frame = self.frame();
         performance::scan(&mut self.unit.performance, lineage, src, frame);
         state_writes::scan(&mut self.unit, lineage, src);
+        self.unit
+            .kind_checks
+            .extend(super::kind_checks::kind_check(node, src));
         if let Some(method) = own_method_call(node, src) {
             self.unit.own_method_calls.insert(method);
         }

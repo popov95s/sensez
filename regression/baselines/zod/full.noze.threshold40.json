@@ -1288,6 +1288,7 @@
       "nested_loop": 26,
       "nested_ternary": 8,
       "repeated_iteration": 1,
+      "repeated_kind_dispatch": 3,
       "shotgun_surgery_hazard": 3,
       "sibling_helper_redefinition": 94,
       "swallowed_error_sentinel": 1,
@@ -1299,7 +1300,7 @@
       "generated": 0,
       "tests": 171
     },
-    "smells_total": 573,
+    "smells_total": 576,
     "source_lines": 72099
   },
   "smells": [
@@ -1571,6 +1572,20 @@
     },
     {
       "action": "advisory",
+      "file": "<zod>/packages/zod/src/v3/helpers/parseUtil.ts",
+      "kind": "repeated_kind_dispatch",
+      "line": 104,
+      "lines": [
+        104,
+        105
+      ],
+      "message": "`status` (aborted, dirty) is told apart in 6 functions: mergeArray (L101), mergeObjectSync (L128), _parse (<zod>/packages/zod/src/v3/types.ts:L2947), then callback (<zod>/packages/zod/src/v3/types.ts:L3626), finalizeSet (<zod>/packages/zod/src/v3/types.ts:L3734), handleAsync (<zod>/packages/zod/src/v3/types.ts:L4785) \u2014 keep each kind's behaviour in one place and pick it once",
+      "metric": 6,
+      "symbol": "mergeArray",
+      "threshold": 3
+    },
+    {
+      "action": "advisory",
       "file": "<zod>/packages/zod/src/v3/helpers/util.ts",
       "kind": "sibling_helper_redefinition",
       "line": 73,
@@ -1621,6 +1636,55 @@
       "metric": 1,
       "symbol": "isFinite",
       "threshold": 0
+    },
+    {
+      "action": "advisory",
+      "file": "<zod>/packages/zod/src/v3/types.ts",
+      "kind": "repeated_kind_dispatch",
+      "line": 752,
+      "lines": [
+        752,
+        765,
+        778,
+        804,
+        814,
+        827,
+        837,
+        847,
+        857,
+        867,
+        877,
+        890,
+        902,
+        904,
+        914,
+        916,
+        918,
+        928,
+        938,
+        950,
+        962,
+        974,
+        984,
+        994,
+        1004,
+        1014,
+        1024,
+        1389,
+        1400,
+        1414,
+        1428,
+        1438,
+        1653,
+        1666,
+        1679,
+        1906,
+        1919
+      ],
+      "message": "`kind` (int, multipleOf) is told apart in 3 functions: _parse (L732), this._def.checks.find callback (L1598), isFinite (L1601) \u2014 keep each kind's behaviour in one place and pick it once",
+      "metric": 3,
+      "symbol": "_parse",
+      "threshold": 3
     },
     {
       "action": "advisory",
@@ -4842,6 +4906,19 @@
       "metric": 1,
       "symbol": "regexes.map callback",
       "threshold": 0
+    },
+    {
+      "action": "advisory",
+      "file": "<zod>/packages/zod/src/v4/core/json-schema-processors.ts",
+      "kind": "repeated_kind_dispatch",
+      "line": 52,
+      "lines": [
+        52
+      ],
+      "message": "`target` (draft-04, draft-07, draft-2020-12, openapi-3.0) is told apart in 7 functions: regexes.map callback (L51), numberProcessor (L62), literalProcessor (L163), tupleProcessor (L373), recordProcessor (L428), finalize (<zod>/packages/zod/src/v4/core/to-json-schema.ts:L359), flattenRef (<zod>/packages/zod/src/v4/core/to-json-schema.ts:L367) \u2014 keep each kind's behaviour in one place and pick it once",
+      "metric": 7,
+      "symbol": "regexes.map callback",
+      "threshold": 3
     },
     {
       "action": "advisory",

@@ -44,6 +44,7 @@ impl FunctionUnit {
         self.attr_mutated_names.compact();
         self.method_mutations.compact();
         self.literal_memberships.compact();
+        self.kind_checks.compact();
         self.dynamic_key_receivers.compact();
         self.type_escapes.compact();
         self.state_writes.compact();

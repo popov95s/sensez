@@ -10,6 +10,7 @@ mod echo_facts;
 mod fallback_sink;
 mod generated;
 mod imports;
+mod kind_checks;
 mod lexeme;
 mod loops;
 mod magic_numbers;

@@ -15,6 +15,7 @@ pub(crate) mod guard_clause;
 pub(crate) mod guard_fingerprint;
 #[cfg(any(feature = "lang-javascript", feature = "lang-python"))]
 pub(crate) mod handler_end;
+pub(crate) mod kind_checks;
 pub(crate) mod lazy_init;
 pub(crate) mod lexeme;
 pub(crate) mod lineage;

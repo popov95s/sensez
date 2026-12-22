@@ -81,6 +81,9 @@ impl Acc<'_> {
             self.unit.performance.open_loop(line, opened)
         });
         self.scan(node, src, frame);
+        self.unit
+            .kind_checks
+            .extend(super::kind_checks::kind_check(node, src));
 
         let child_depth = next_depth(kind, depth);
         if child_depth > depth {

@@ -2,8 +2,8 @@ use super::context::SmellContext;
 use super::finalize::{apply_actions, apply_rule_actions, fill_spans};
 use super::{
     clumps, cohesion, complexity, coupling, dependency_reimplementation, fixture_echo, graphy,
-    inherit, loose_fields, mocked_subject, mutation, name_promise, performance, review_risks,
-    sibling_helpers, size, structural, stub_shipped, type_escape, typing,
+    inherit, loose_fields, mocked_subject, mutation, name_promise, performance, repeated_kind,
+    review_risks, sibling_helpers, size, structural, stub_shipped, type_escape, typing,
 };
 use crate::config::smells::{SmellConfig, Smells};
 use crate::globs::compile_validated;
@@ -41,6 +41,7 @@ pub fn detect(
 
     let mut cross_file = clumps::detect(&kept, cfg);
     cross_file.extend(sibling_helpers::detect(&kept, graph, cfg));
+    cross_file.extend(repeated_kind::detect(&kept, cfg));
     cross_file.extend(dependency_reimplementation::detect(&kept, cfg));
     cross_file.extend(graphy::detect(graph, files, cfg, &|node: &ModuleNode| {
         node.source_index

@@ -44,6 +44,10 @@ pub const RG_FEATURE_ENVY: ReferenceLink = ReferenceLink {
     label: "Refactoring.Guru: Feature Envy",
     url: "https://refactoring.guru/smells/feature-envy",
 };
+pub const RG_SWITCH_STATEMENTS: ReferenceLink = ReferenceLink {
+    label: "Refactoring.Guru: Switch Statements",
+    url: "https://refactoring.guru/smells/switch-statements",
+};
 pub const RG_INAPPROPRIATE_INTIMACY: ReferenceLink = ReferenceLink {
     label: "Refactoring.Guru: Inappropriate Intimacy",
     url: "https://refactoring.guru/smells/inappropriate-intimacy",
@@ -597,6 +601,22 @@ FindingDocs {
             LanguageBlock {
                 language: "typescript",
                 body: "Reduce fan-in by splitting policy from shared utility shape.",
+            },
+        ],
+    },
+    FindingDocs {
+        kind: RepeatedKindDispatch,
+        why_bad: "Adding a kind means finding and editing every function that tells the kinds apart, and often nothing fails when one is missed.",
+        external_lints: &[],
+        references: &[RG_SWITCH_STATEMENTS],
+        fixes: &[
+            LanguageBlock {
+                language: "python",
+                body: "Give each kind one object that holds its values and behaviour, and choose it in a single `match`.",
+            },
+            LanguageBlock {
+                language: "typescript",
+                body: "Give each kind one object that holds its values and behaviour, and choose it in a single `switch`.",
             },
         ],
     },

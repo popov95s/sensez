@@ -25,6 +25,7 @@ mod mutation;
 mod name_promise;
 mod name_promise_writes;
 mod performance;
+mod repeated_kind;
 mod review_risks;
 mod sibling_helpers;
 mod size;
@@ -51,6 +52,8 @@ mod god_module_tests;
 mod graph_tests;
 #[cfg(test)]
 mod mocked_subject_tests;
+#[cfg(test)]
+mod repeated_kind_tests;
 #[cfg(test)]
 mod review_risks_tests;
 #[cfg(test)]

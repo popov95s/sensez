@@ -2,7 +2,7 @@
 
 use super::rare::sparse;
 use super::{
-    EchoAssertion, MagicNumber, PerformanceFacts, Rare, SentinelHandler, StateWrite,
+    EchoAssertion, KindCheck, MagicNumber, PerformanceFacts, Rare, SentinelHandler, StateWrite,
     StringFallback, TypeEscape,
 };
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -172,6 +172,8 @@ pub struct FunctionUnit {
     pub max_tuple_return: usize,
     /// `x in ["a", "b", ...]` tests against a literal collection of strings.
     pub literal_memberships: Rare<Vec<LiteralMembership>>,
+    /// Named values compared with literal kinds (`kind == "card"`, `switch (kind)`).
+    pub kind_checks: Rare<Vec<KindCheck>>,
     /// String literals used as fallbacks (`or ""`, `?? "n/a"`, `x ? x : "?"`).
     pub string_fallbacks: Rare<Vec<StringFallback>>,
     /// Compact call/loop facts consumed by performance smell detectors.
@@ -326,6 +328,7 @@ sparse!(
     FxHashMap<String, FxHashSet<String>>,
     Vec<String>,
     Vec<LiteralMembership>,
+    Vec<KindCheck>,
     FxHashMap<String, Vec<BranchPath>>,
     Vec<MagicNumber>,
     FxHashSet<(String, MutatorFamily)>,

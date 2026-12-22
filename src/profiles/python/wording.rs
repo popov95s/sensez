@@ -18,6 +18,9 @@ pub(crate) const WORDING: SmellWording = SmellWording {
     test_file_prefix: "test_",
     test_file_suffix: "_test",
     markup_names: &["tag", "tag_name", "local", "local_name", "node_name"],
+    platform_kinds: &[
+        "self", "cls", "nt", "posix", "java", "linux", "darwin", "win32", "cygwin",
+    ],
     write_methods: &["append", "extend", "pop", "remove", "clear"],
     private_name_prefixes: &['_'],
 };

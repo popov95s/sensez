@@ -20,7 +20,7 @@ pub const PILLARS: [GlossaryDoc; 5] = [
     GlossaryDoc { term: "smells", title: "Design Smell", explanation: "A structural maintainability issue in a function or class (complexity, coupling, cohesion, typing) that makes the code harder to change safely." },
 ];
 
-pub const ALL_SMELLS: [SmellKind; 46] = {
+pub const ALL_SMELLS: [SmellKind; 47] = {
     use SmellKind::*;
     [
         BooleanBlindness,
@@ -58,6 +58,7 @@ pub const ALL_SMELLS: [SmellKind; 46] = {
         RedundantWrapperChain,
         RefusedBequest,
         RepeatedIteration,
+        RepeatedKindDispatch,
         ShotgunSurgeryHazard,
         SiblingHelperRedefinition,
         SplitVariable,
@@ -72,7 +73,7 @@ pub const ALL_SMELLS: [SmellKind; 46] = {
     ]
 };
 
-pub const SMELLS: [SmellDoc; 46] = {
+pub const SMELLS: [SmellDoc; 47] = {
     use SmellKind::*;
     [
         SmellDoc { kind: BooleanBlindness, title: "Boolean Blindness", explanation: "Bare booleans whose meaning is invisible at the call site (`f(true, false)`) — use a closed type (enum or literal union) or named options so calls read clearly." },
@@ -110,6 +111,7 @@ pub const SMELLS: [SmellDoc; 46] = {
         SmellDoc { kind: RedundantWrapperChain, title: "Redundant Wrapper Chain", explanation: "A local function forwards arguments unchanged without adding behavior — remove the wrapper or allow a deliberate depth in configuration." },
         SmellDoc { kind: RefusedBequest, title: "Refused Bequest", explanation: "A subclass inherits methods/fields it doesn't use or stubs out — the inheritance is wrong; prefer composition." },
         SmellDoc { kind: RepeatedIteration, title: "Repeated Iteration", explanation: "The same collection gets three or more passes, two loops, or two passes where one folds it (`reduce`, `sum`, `filter(..).length`), in one scope with nothing forcing them apart — fuse the passes so the data is scanned once. Field projections, rendered lists and `Set`/`Map` indexes built from a pass do not count." },
+        SmellDoc { kind: RepeatedKindDispatch, title: "Repeated Kind Dispatch", explanation: "Three or more functions compare the same value with the same kinds (`kind == \"card\"`, `switch (kind)`) — a new kind means finding and editing every one of them; keep each kind's behaviour together and pick it once." },
         SmellDoc { kind: SiblingHelperRedefinition, title: "Sibling Helper Redefinition", explanation: "The same small helper — same name, same parameter count, near-identical body — is written again in another module instead of imported." },
         SmellDoc { kind: ShotgunSurgeryHazard, title: "Shotgun Surgery Hazard", explanation: "A symbol so widely depended-on that one change ripples across many modules — a blast-radius hotspot." },
         SmellDoc { kind: SplitVariable, title: "Split Variable", explanation: "One local is reassigned to mean different things at different points — use distinct, single-purpose bindings." },
