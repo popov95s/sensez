@@ -1,5 +1,6 @@
 //! Doubles installed with `patch`, `mocker.patch`, and `monkeypatch.setattr`.
 
+use super::mock_reach::mock_reach;
 use super::symbols::string_value;
 use crate::profiles::node_names::NodeNames;
 use crate::spine::ir::{MockFidelity, MockHost, MockScope, MockTarget};
@@ -66,6 +67,7 @@ pub(super) fn record(call: Node, src: &[u8], out: &mut Vec<MockTarget>) {
         host,
         scope,
         fidelity: fidelity(args, src),
+        reach: mock_reach(call, src),
     });
 }
 

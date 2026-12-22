@@ -1,5 +1,6 @@
 //! Module keys for a test file's imports and mock specifiers, resolved alike.
 
+use super::subject_calls::SubjectCall;
 use crate::profiles::{registry, ImportResolver, ModuleProfile};
 use crate::spine::ir::{ImportContext, ImportPhase};
 use crate::spine::parser::ParsedFile;
@@ -10,6 +11,7 @@ pub(super) struct ReachedMember {
     pub binding: String,
     pub module: String,
     pub member: Option<String>,
+    pub line: usize,
 }
 
 pub(super) struct ModuleKeys<'a> {
@@ -57,14 +59,17 @@ impl<'a> ModuleKeys<'a> {
     }
 
     /// Members reached by `call` paths (`name`, `name.member`) through `import`.
-    pub fn reached(&mut self, import: &ImportContext, calls: &[&str]) -> Vec<ReachedMember> {
-        let hits: Vec<(usize, Option<&str>)> = calls
+    pub fn reached(
+        &mut self,
+        import: &ImportContext,
+        calls: &[SubjectCall<'_>],
+    ) -> Vec<ReachedMember> {
+        let hits: Vec<(usize, &SubjectCall<'_>)> = calls
             .iter()
             .filter_map(|call| {
-                let mut segments = call.split('.');
-                let root = segments.next()?;
+                let root = call.target.split('.').next()?;
                 let index = import.bindings.iter().position(|binding| binding == root)?;
-                Some((index, segments.next()))
+                Some((index, call))
             })
             .collect();
         if hits.is_empty() {
@@ -72,7 +77,7 @@ impl<'a> ModuleKeys<'a> {
         }
         let module = self.import(import);
         hits.into_iter()
-            .flat_map(|(index, member)| self.members(import, index, &module, member))
+            .flat_map(|(index, call)| self.members(import, index, &module, call))
             .collect()
     }
 
@@ -81,9 +86,10 @@ impl<'a> ModuleKeys<'a> {
         import: &ImportContext,
         index: usize,
         module: &str,
-        member: Option<&str>,
+        call: &SubjectCall<'_>,
     ) -> Vec<ReachedMember> {
         let binding = &import.bindings[index];
+        let member = call.target.split('.').nth(1);
         let symbol = import
             .imported_symbols
             .get(index)
@@ -95,11 +101,13 @@ impl<'a> ModuleKeys<'a> {
                 binding: binding.clone(),
                 module: submodule,
                 member: Some(member.to_string()),
+                line: call.line,
             });
         let direct = ReachedMember {
             binding: binding.clone(),
             module: module.to_string(),
             member: symbol.cloned().or(member.map(str::to_string)),
+            line: call.line,
         };
         submodule.into_iter().chain([direct]).collect()
     }

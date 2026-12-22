@@ -23,10 +23,31 @@ pub enum MockFidelity {
     KeepsOriginal,
 }
 
+/// Where in the file the double is active.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum MockReach {
+    File,
+    /// 1-indexed, both ends included.
+    Lines {
+        first: usize,
+        last: usize,
+    },
+}
+
+impl MockReach {
+    pub fn covers(self, line: usize) -> bool {
+        match self {
+            MockReach::File => true,
+            MockReach::Lines { first, last } => (first..=last).contains(&line),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct MockTarget {
     pub line: usize,
     pub host: MockHost,
     pub scope: MockScope,
     pub fidelity: MockFidelity,
+    pub reach: MockReach,
 }

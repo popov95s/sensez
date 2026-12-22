@@ -28,6 +28,8 @@ pub struct SmellWording {
     pub framework_names: &'static [&'static str],
     /// Member-name prefixes of a test double's own API (`mocked_subject`).
     pub double_api_prefixes: &'static [&'static str],
+    /// Name prefixes of functions that check a result (`mocked_subject`).
+    pub assertion_prefixes: &'static [&'static str],
     /// Test file name affixes around the subject's name (`mocked_subject`).
     pub test_file_prefix: &'static str,
     pub test_file_suffix: &'static str,

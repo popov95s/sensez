@@ -14,6 +14,7 @@ pub(crate) const WORDING: SmellWording = SmellWording {
     swallowed_error_advice: "propagate it with `?` or return the `Err` to the caller",
     framework_names: &["main"],
     double_api_prefixes: &[],
+    assertion_prefixes: &["assert"],
     test_file_prefix: "",
     test_file_suffix: "",
     markup_names: &["tag", "tag_name", "local", "local_name", "node_name"],

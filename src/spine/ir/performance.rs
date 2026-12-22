@@ -41,6 +41,8 @@ pub struct CallFact {
     pub in_assertion: bool,
     /// Identifiers read by the call's arguments.
     pub arg_idents: Vec<String>,
+    /// Start byte of the call that takes this call's result as an argument.
+    pub argument_of: Option<usize>,
     /// Innermost enclosing loop frame.
     pub frame: Option<usize>,
     pub awaited: bool,

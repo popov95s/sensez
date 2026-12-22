@@ -38,6 +38,12 @@ pub(crate) enum MutationTarget {
 }
 
 impl MutationTarget {
+    pub(crate) fn root(&self) -> &str {
+        match self {
+            MutationTarget::Direct(root) | MutationTarget::ViaAttribute(root) => root,
+        }
+    }
+
     pub(crate) fn via_attribute(self) -> Self {
         match self {
             MutationTarget::Direct(root) | MutationTarget::ViaAttribute(root) => {

@@ -27,7 +27,7 @@ pub use import_context::{ImportContext, ImportPhase};
 pub use lang::Language;
 pub use loop_frame::{LoopBound, LoopFrame, LoopKind};
 pub use magic_number::{MagicContext, MagicNumber};
-pub use mock_target::{MockFidelity, MockHost, MockScope, MockTarget};
+pub use mock_target::{MockFidelity, MockHost, MockReach, MockScope, MockTarget};
 pub use performance::{CallFact, IterationPass, PerfLine, PerformanceFacts};
 pub use rare::{Rare, Sparse};
 pub use sentinel_handler::{GuardedBody, HandlerComment, HandlerEnd, SentinelHandler};

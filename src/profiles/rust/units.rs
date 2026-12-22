@@ -171,6 +171,7 @@ impl Acc<'_> {
                     .note_advanced(frame, std::slice::from_ref(&name));
             }
             self.record_local(name, node);
+            return;
         }
         walk::record_mutation_root(self.unit, left, src, target_root);
     }

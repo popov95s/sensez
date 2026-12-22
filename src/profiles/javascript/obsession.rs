@@ -2,8 +2,10 @@
 
 use super::fallback_sink::fallback_sink;
 use super::membership;
+use super::own_container::OWN_CONTAINER;
 use crate::profiles::fallback_guard::{fallback_branch, GuardSyntax};
 use crate::profiles::node_names::NodeNames;
+use crate::profiles::own_container::is_own_container;
 use crate::profiles::walk::{self, MutationTarget};
 use crate::spine::ir::{record_attr, FunctionUnit, MutatorFamily, SchemaCall};
 use tree_sitter::Node;
@@ -52,9 +54,7 @@ pub fn scan(unit: &mut FunctionUnit, node: Node, src: &[u8]) {
         "subscript_expression" => record_subscript(unit, node, src),
         "assignment_expression" | "augmented_assignment_expression" => {
             if let Some(left) = node.field("left") {
-                if left.kind_name() == "subscript_expression" {
-                    record_root(unit, left, src);
-                }
+                record_subscript_target(unit, left, src);
             }
         }
         "unary_expression" => record_delete(unit, node, src),
@@ -189,6 +189,16 @@ fn is_computed_key(index: Node, src: &[u8]) -> bool {
     }
 }
 
+/// `obj[k] = …` — record the mutated root.
+fn record_subscript_target(unit: &mut FunctionUnit, node: Node, src: &[u8]) {
+    if node.kind_name() != "subscript_expression" {
+        return;
+    }
+    if let Some(container) = node.field("object") {
+        record_root(unit, container, src);
+    }
+}
+
 /// `delete obj[k]` / `delete obj.x` — record the mutated root.
 fn record_delete(unit: &mut FunctionUnit, node: Node, src: &[u8]) {
     let is_delete = node.field("operator").and_then(|o| o.utf8_text(src).ok()) == Some("delete");
@@ -197,11 +207,13 @@ fn record_delete(unit: &mut FunctionUnit, node: Node, src: &[u8]) {
     }
     let target = node
         .field("argument")
-        .and_then(|arg| match arg.kind_name() {
-            "subscript_expression" => Some(arg),
-            "member_expression" => arg.field("object"),
-            _ => None,
-        });
+        .filter(|arg| {
+            matches!(
+                arg.kind_name(),
+                "subscript_expression" | "member_expression"
+            )
+        })
+        .and_then(|arg| arg.field("object"));
     if let Some(target) = target {
         record_root(unit, target, src);
     }
@@ -252,6 +264,9 @@ fn record_method_mutation(
     src: &[u8],
     family: MutatorFamily,
 ) {
+    if is_own_container(unit, object, src, &OWN_CONTAINER) {
+        return;
+    }
     let line = object.start_position().row + 1;
     match target_root(object, src) {
         Some(MutationTarget::ViaAttribute(root)) => {
@@ -303,13 +318,15 @@ fn identifier_arguments(node: Node, src: &[u8]) -> Vec<String> {
         .collect()
 }
 
-/// Record `node` as a direct or attribute-deep mutation of its root identifier.
-fn record_root(unit: &mut FunctionUnit, node: Node, src: &[u8]) {
-    walk::record_mutation_root(unit, node, src, target_root);
+/// Record a write into `container` under its root identifier, unless the function owns it.
+fn record_root(unit: &mut FunctionUnit, container: Node, src: &[u8]) {
+    if !is_own_container(unit, container, src, &OWN_CONTAINER) {
+        walk::record_mutation_root(unit, container, src, target_root);
+    }
 }
 
 /// Root of a subscript/member chain: `d["a"]` → `Direct(d)`, `this.x` → `ViaAttribute(self)`.
-fn target_root(node: Node, src: &[u8]) -> Option<MutationTarget> {
+pub(super) fn target_root(node: Node, src: &[u8]) -> Option<MutationTarget> {
     match node.kind_name() {
         "identifier" => node
             .utf8_text(src)

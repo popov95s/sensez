@@ -30,6 +30,7 @@ mod sibling_helpers;
 mod size;
 mod structural;
 mod stub_shipped;
+mod subject_calls;
 mod swallowed_error;
 mod type_escape;
 mod typing;

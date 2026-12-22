@@ -198,7 +198,7 @@
       "cycles": 2,
       "dead_code": 5,
       "duplication": 4,
-      "smells": 190
+      "smells": 177
     },
     "truncated": true
   },
