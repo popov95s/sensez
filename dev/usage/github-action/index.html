@@ -990,7 +990,7 @@ and the exact inputs are defined in
 <tr>
 <td><code>fail-on-new</code></td>
 <td style="text-align: right;"></td>
-<td>Fail when duplication meets this action level.</td>
+<td>Fail when a finding meets this action level.</td>
 </tr>
 <tr>
 <td><code>level</code></td>
@@ -1002,9 +1002,9 @@ and the exact inputs are defined in
 <h2 id="notes">Notes</h2>
 <ul>
 <li><code>pull-requests: write</code> is only needed when <code>with-comments: true</code>.</li>
-<li>The action is currently duplication-focused, so it is best used as the PR
-  wrapper around the <code>noze</code> workflow rather than as the full docs surface for
-  every pillar.</li>
+<li>The action reports duplication and code smells. Run <code>sensez noze</code> for cycles,
+  boundaries and dead code.</li>
+<li>The job fails when <code>path</code> holds no source file Sensez can read.</li>
 </ul>
 
 
